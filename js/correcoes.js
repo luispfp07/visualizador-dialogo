@@ -15,7 +15,8 @@ function retempar(d) {
   d.frases = d.frases.filter(f => f.palavras.length);
   let fimAnt = 0;
   for (const f of d.frases) {
-    f.inicio = r3(f.palavras[0].inicio); f.fim = r3(f.palavras[f.palavras.length - 1].fim);
+    // min/max e não primeira/última: depois de mexer nos tempos e juntar frases, as palavras podem sobrepor-se
+    f.inicio = r3(Math.min(...f.palavras.map(w => w.inicio))); f.fim = r3(Math.max(...f.palavras.map(w => w.fim)));
     f.pausa_antes = r3(Math.max(0, f.inicio - fimAnt)); fimAnt = f.fim;
   }
   return d;

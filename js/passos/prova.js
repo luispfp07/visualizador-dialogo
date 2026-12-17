@@ -25,6 +25,7 @@ const icone = id => { const s = document.createElementNS('http://www.w3.org/2000
 export function iniciarProva(app) {
   const ol = $('frases');
   let filtro = 'todas', palavraAberta = null; // {id, i}
+  let tempoAberto = false; // o "Tempo" da frase fica aberto entre alterações
 
   const misturaTxt = f => {
     const m = Object.entries(f.emocao_mistura || {}).filter(([k]) => k !== f.emocao && EMO[k]);
@@ -41,17 +42,25 @@ export function iniciarProva(app) {
     $('dica-prova').textContent = app.passo === 'ajustar'
       ? 'Escolhe uma frase para ajustar só essa frase ou a voz dela.'
       : duv.length ? 'As palavras e emoções de que a análise duvida estão circuladas a vermelho.' : 'A análise não deixou dúvidas nesta cena.';
+    $('seguir').textContent = app.passo === 'ajustar' ? 'Continuar para exportar' : 'Continuar para ajustar';
     const frases = filtro === 'duvidas' ? d.frases.filter(f => porFrase.has(f.id)) : d.frases;
     ol.replaceChildren(...frases.map(f => linha(f, porFrase.get(f.id) || [])));
     if (!frases.length) ol.append(el('li', { class: 'nota' }, 'Não há dúvidas por rever nesta cena.'));
     marcarAgora();
+    rodar();
+  }
+  // só uma frase entra no Tab (a escolhida, a do tempo atual ou a primeira); as setas andam entre elas
+  function rodar() {
+    const lis = [...ol.querySelectorAll('.frase')]; if (!lis.length) return;
+    const alvo = lis.find(li => li.dataset.id === app.sel) || ol.querySelector('.frase.agora') || lis[0];
+    for (const li of lis) li.tabIndex = li === alvo ? 0 : -1;
   }
 
   function linha(f, duvidasF) {
     const sel = f.id === app.sel, corrigir = app.passo === 'corrigir';
     const dPal = new Set(duvidasF.filter(x => x.tipo === 'palavra').map(x => x.iPal));
     const dEmo = duvidasF.some(x => x.tipo === 'emocao');
-    const txt = el('span', { class: 'txt' });
+    const txt = el('span', { class: 'txt', lang: idioma() });
     f.palavras.forEach((w, i) => {
       if (i) txt.append(' ');
       txt.append(el('span', { class: 'pal' + (dPal.has(i) ? ' duvida' : '') + (w.momento ? ' momento' : ''), 'data-i': i, tabindex: sel && corrigir ? '0' : null,
@@ -61,41 +70,50 @@ export function iniciarProva(app) {
     if (dPal.size) mg.append(el('span', { class: 'q' }, 'palavra?'));
     if (dEmo) mg.append(el('span', { class: 'q' }, 'emoção?'));
     mg.append(misturaTxt(f) + (f.momento ? (f.momento_tipo === 'calmo' ? ' · momento calmo' : ' · momento forte') : ''));
-    const li = el('li', { class: 'frase' + (sel ? ' sel' : ''), tabindex: '0', 'data-id': f.id, 'aria-label': `${seg(f.inicio)} segundos, voz ${f.voz}: ${f.palavras.map(w => w.texto).join(' ')}` },
-      el('span', { class: 't' }, seg(f.inicio)),
-      el('span', { class: 'quem' }, el('i', { style: `background:${corRotulo(f.voz)}` }), f.voz),
+    const li = el('li', { class: 'frase' + (sel ? ' sel' : ''), tabindex: '-1', 'data-id': f.id, 'aria-current': sel ? 'true' : null },
+      el('span', { class: 't' }, seg(f.inicio), el('span', { class: 'so-leitores' }, ' s,')),
+      el('span', { class: 'quem' }, el('i', { style: `background:${corRotulo(f.voz)}` }), el('span', { class: 'so-leitores' }, 'voz '), f.voz),
       txt, mg);
     if (sel && corrigir) li.append(controlos(f));
-    if (sel && corrigir && palavraAberta && palavraAberta.id === f.id) li.append(barraPalavra(f, palavraAberta.i));
+    if (sel && corrigir && palavraAberta && palavraAberta.id === f.id) { const bp = barraPalavra(f, palavraAberta.i); if (bp) { li.append(bp); requestAnimationFrame(() => posicionar(bp, li.querySelector(`.pal[data-i="${palavraAberta && palavraAberta.i}"]`))); } }
     return li;
   }
 
+  // cartão da frase aberta: quem e como (voz, emoção), momento, ações, e o tempo (fechado por defeito)
   function controlos(f) {
     const d = app.dialogo, idx = d.frases.findIndex(x => x.id === f.id);
     const vozes = [...new Set([...d.frases.map(x => x.voz), ...VOZES.slice(0, Math.min(9, new Set(d.frases.map(x => x.voz)).size + 1))])].sort();
-    const voz = el('select', { class: 'ficha', 'aria-label': 'Quem diz esta frase', onchange: e => app.alterar(C.mudarVoz(d, f.id, e.target.value), `frase das ${seg(f.inicio)} s passou para a voz ${e.target.value}`) },
+    const voz = el('select', { class: 'ficha', id: 'f-voz', onchange: e => app.alterar(C.mudarVoz(d, f.id, e.target.value), `frase das ${seg(f.inicio)} s passou para a voz ${e.target.value}`) },
       ...vozes.map(v => el('option', { value: v, selected: v === f.voz }, 'Voz ' + v)));
     const seg2 = Object.keys(f.emocao_mistura || {}).find(k => k !== f.emocao && EMO[k]) || '';
     const peso = seg2 ? f.emocao_mistura[seg2] : 0.3;
-    const emo = el('select', { class: 'ficha', 'aria-label': 'Emoção desta frase', onchange: e => app.alterar(C.mudarEmocao(d, f.id, e.target.value, seg2, peso), `emoção da frase das ${seg(f.inicio)} s: ${e.target.value}`) },
+    const emo = el('select', { class: 'ficha', id: 'f-emocao', onchange: e => app.alterar(C.mudarEmocao(d, f.id, e.target.value, seg2, peso), `emoção da frase das ${seg(f.inicio)} s: ${e.target.value}`) },
       ...C.EMOCOES.map(k => el('option', { value: k, selected: k === f.emocao }, EMO[k])));
-    const mis = el('select', { class: 'ficha', 'aria-label': 'Segunda emoção, em mistura', onchange: e => app.alterar(C.mudarEmocao(d, f.id, f.emocao, e.target.value || null, peso), `mistura da frase das ${seg(f.inicio)} s`) },
+    const mis = el('select', { class: 'ficha', id: 'f-mistura', 'aria-label': 'Segunda emoção, em mistura', onchange: e => app.alterar(C.mudarEmocao(d, f.id, f.emocao, e.target.value || null, peso), `mistura da frase das ${seg(f.inicio)} s`) },
       el('option', { value: '' }, 'Sem mistura'), ...C.EMOCOES.filter(k => k !== f.emocao).map(k => el('option', { value: k, selected: k === seg2 }, '+ ' + EMO[k])));
-    const partes = [voz, emo, mis];
+    const emocao = [emo, mis];
     if (seg2) {
-      const lab = el('span', {}, Math.round(peso * 100) + '%');
-      const r = el('input', { type: 'range', min: '10', max: '50', step: '5', value: String(Math.round(peso * 100)), 'aria-label': `Peso de ${EMO[seg2]} na mistura`,
-        oninput: e => { lab.textContent = e.target.value + '%'; }, onchange: e => app.alterar(C.mudarEmocao(d, f.id, f.emocao, seg2, +e.target.value / 100), `peso de ${EMO[seg2]}: ${e.target.value}%`) });
-      partes.push(el('label', { class: 'ficha-peso' }, r, lab));
+      const lab = el('span', { 'aria-hidden': 'true' }, Math.round(peso * 100) + '%');
+      const r = el('input', { type: 'range', min: '10', max: '50', step: '5', value: String(Math.round(peso * 100)), 'aria-label': `Peso de ${EMO[seg2]} na mistura`, 'aria-valuetext': Math.round(peso * 100) + '%',
+        oninput: e => { lab.textContent = e.target.value + '%'; e.target.setAttribute('aria-valuetext', e.target.value + '%'); }, onchange: e => app.alterar(C.mudarEmocao(d, f.id, f.emocao, seg2, +e.target.value / 100), `peso de ${EMO[seg2]}: ${e.target.value}%`) });
+      emocao.push(el('span', { class: 'ficha-peso' }, r, lab));
     }
-    const estado = !f.momento ? 0 : f.momento_tipo === 'calmo' ? 2 : 1;
-    partes.push(el('button', { type: 'button', class: 'ficha', 'aria-pressed': String(estado > 0), title: 'Sem momento → momento forte (enche o ecrã) → momento calmo (pequeno e leve)',
-      onclick: () => app.alterar(C.marcarMomento(d, f.id, [ 'forte', 'calmo', null ][estado]), ['momento forte', 'momento calmo', 'momento tirado'][estado]) },
-      icone('i-momento'), ['Sem momento', 'Momento forte', 'Momento calmo'][estado]));
-    partes.push(el('button', { type: 'button', class: 'ficha', onclick: () => { app.irPara(Math.max(0, f.inicio - 0.3)); app.tocar(true); } }, icone('i-ouvir'), 'Ouvir'));
-    partes.push(tempos(f));
-    if (idx > 0) partes.push(el('button', { type: 'button', class: 'ficha', title: 'Juntar esta frase à anterior', onclick: () => app.alterar(C.juntarComAnterior(d, f.id), `frase das ${seg(f.inicio)} s juntada à anterior`) }, icone('i-juntar'), 'Juntar à anterior'));
-    return el('div', { class: 'edicao' }, ...partes);
+    const fila1 = el('div', { class: 'fila' },
+      el('label', { class: 'par', for: 'f-voz' }, el('span', {}, 'Quem diz'), voz),
+      el('span', { class: 'par' }, el('label', { for: 'f-emocao' }, 'Emoção'), ...emocao));
+    const estado = !f.momento ? null : f.momento_tipo === 'calmo' ? 'calmo' : 'forte';
+    const opMomento = (valor, txt, dica) => el('button', { type: 'button', class: 'seg', 'aria-pressed': String(estado === valor), title: dica,
+      onclick: () => { if (estado !== valor) app.alterar(C.marcarMomento(d, f.id, valor), valor ? `momento ${valor}` : 'momento tirado'); } }, txt);
+    const fila2 = el('div', { class: 'fila' },
+      el('span', { class: 'par' }, el('span', { id: 'f-momento' }, 'Momento'),
+        el('span', { class: 'escolha', role: 'group', 'aria-labelledby': 'f-momento' },
+          opMomento(null, 'Nenhum'), opMomento('forte', 'Forte', 'Enche o ecrã'), opMomento('calmo', 'Calmo', 'Pequeno e leve'))));
+    const acoes = [el('button', { type: 'button', class: 'ficha', onclick: () => { app.irPara(Math.max(0, f.inicio - 0.3)); app.tocar(true); } }, icone('i-ouvir'), 'Ouvir')];
+    if (idx > 0) acoes.push(el('button', { type: 'button', class: 'ficha', onclick: () => app.alterar(C.juntarComAnterior(d, f.id), `frase das ${seg(f.inicio)} s juntada à anterior`) }, icone('i-juntar'), 'Juntar à frase anterior'));
+    const fila3 = el('div', { class: 'fila' }, ...acoes);
+    const det = el('details', { open: tempoAberto || null, ontoggle: e => { tempoAberto = e.target.open; } },
+      el('summary', {}, 'Tempo', el('b', {}, `${seg(f.inicio)} a ${seg(f.fim)} s`)), tempos(f));
+    return el('div', { class: 'edicao' }, fila1, fila2, fila3, det);
   }
 
   // início e fim da frase: ±0,05 s, escrever o valor, ou marcar no tempo atual da pré-visualização
@@ -105,13 +123,14 @@ export function iniciarProva(app) {
     const campo = (rotulo, qual) => {
       const v = qual === 'inicio' ? f.inicio : f.fim;
       const pôr = x => qual === 'inicio' ? mudar(x, f.fim, `início da frase: ${seg(x)} s`) : mudar(f.inicio, x, `fim da frase: ${seg(x)} s`);
-      const inp = el('input', { type: 'number', step: '0.05', min: '0', value: v.toFixed(2), 'aria-label': `${rotulo} da frase, em segundos`, onchange: e => pôr(+e.target.value) });
+      const inp = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', value: v.toFixed(2).replace('.', ','), 'aria-label': `${rotulo} da frase, em segundos`,
+        onchange: e => { const x = parseFloat(e.target.value.replace(',', '.')); if (isFinite(x) && x >= 0) pôr(x); else e.target.value = v.toFixed(2).replace('.', ','); } });
       return el('span', { class: 'tempo-frase', role: 'group', 'aria-label': rotulo },
         el('span', { class: 'rotulo' }, rotulo),
         el('button', { type: 'button', class: 'ficha mini', 'aria-label': `${rotulo} 0,05 s mais cedo`, onclick: () => pôr(Math.max(0, v - 0.05)) }, '−'),
         inp,
         el('button', { type: 'button', class: 'ficha mini', 'aria-label': `${rotulo} 0,05 s mais tarde`, onclick: () => pôr(v + 0.05) }, '+'),
-        el('button', { type: 'button', class: 'ficha', title: 'Usar o tempo atual da pré-visualização', onclick: () => pôr(app.t) }, 'Aqui'));
+        el('button', { type: 'button', class: 'ficha', 'aria-label': `${rotulo} no tempo atual da pré-visualização`, onclick: () => pôr(app.t) }, 'Usar o tempo atual'));
     };
     const mover = dx => mudar(f.inicio + dx, f.fim + dx, `frase movida ${dx > 0 ? '+' : '−'}0,05 s`);
     const mv = el('span', { class: 'tempo-frase', role: 'group', 'aria-label': 'Mover a frase inteira' },
@@ -124,13 +143,22 @@ export function iniciarProva(app) {
   function barraPalavra(f, i) {
     const d = app.dialogo, w = f.palavras[i]; if (!w) return null;
     const b = (id, txt, fn) => el('button', { type: 'button', class: 'ficha', onmousedown: e => e.preventDefault(), onclick: () => { palavraAberta = null; fn(); } }, icone(id), txt);
-    const itens = [el('span', { class: 'rotulo' }, `"${w.texto}":`)];
-    if (i > 0) itens.push(b('i-cortar', 'Nova frase a partir daqui', () => app.alterar(C.cortarFrase(d, f.id, i), `frase cortada antes de "${w.texto}"`)));
-    itens.push(b('i-momento', 'Momento forte só nesta palavra', () => app.alterar(C.momentoNaPalavra(d, f.id, i, 'forte'), `"${w.texto}" passou a momento forte`)));
-    itens.push(b('i-momento', 'Momento calmo só nesta palavra', () => app.alterar(C.momentoNaPalavra(d, f.id, i, 'calmo'), `"${w.texto}" passou a momento calmo`)));
-    itens.push(b('i-apagar', 'Apagar palavra', () => app.alterar(C.apagarPalavra(d, f.id, i), `"${w.texto}" apagada`)));
+    const itens = [];
+    if (i > 0) itens.push(b('i-cortar', 'Nova frase a partir daqui', () => app.alterar(C.cortarFrase(d, f.id, i), `frase cortada antes de “${w.texto}”`)));
+    itens.push(b('i-momento', 'Momento forte só nesta palavra', () => app.alterar(C.momentoNaPalavra(d, f.id, i, 'forte'), `“${w.texto}” passou a momento forte`)));
+    itens.push(b('i-momento', 'Momento calmo só nesta palavra', () => app.alterar(C.momentoNaPalavra(d, f.id, i, 'calmo'), `“${w.texto}” passou a momento calmo`)));
+    itens.push(b('i-apagar', 'Apagar palavra', () => app.alterar(C.apagarPalavra(d, f.id, i), `“${w.texto}” apagada`)));
     return el('div', { class: 'barra-palavra', role: 'group', 'aria-label': `Ações para a palavra ${w.texto}` }, ...itens);
   }
+
+  // a barra de ações da palavra aparece logo por baixo da palavra
+  function posicionar(barra, span) {
+    if (!barra || !span || !barra.isConnected) return;
+    const li = barra.closest('.frase'), rl = li.getBoundingClientRect(), rs = span.getBoundingClientRect();
+    barra.style.top = (rs.bottom - rl.top + 8) + 'px';
+    barra.style.left = Math.max(8, Math.min(rs.left - rl.left, rl.width - barra.offsetWidth - 8)) + 'px';
+  }
+  function fecharBarra() { palavraAberta = null; const b = ol.querySelector('.barra-palavra'); if (b) b.remove(); }
 
   function escolher(id, focar = true) {
     if (app.sel === id) return;
@@ -146,7 +174,7 @@ export function iniciarProva(app) {
     const antigo = f.palavras[i].texto;
     const li = span.closest('.frase');
     const velha = li.querySelector('.barra-palavra'); if (velha) velha.remove();
-    li.append(barraPalavra(f, i));
+    const bp = barraPalavra(f, i); li.append(bp); posicionar(bp, span);
     try { span.contentEditable = 'plaintext-only'; } catch { span.contentEditable = 'true'; }
     if (!span.isContentEditable) span.contentEditable = 'true';
     span.spellcheck = false; span.focus();
@@ -155,12 +183,12 @@ export function iniciarProva(app) {
     const fechar = guardar => {
       if (feito) return; feito = true; span.contentEditable = 'false';
       const novo = span.textContent.replace(/\s+/g, ' ').trim();
-      if (guardar && novo && novo !== antigo) app.alterar(C.reescreverPalavra(app.dialogo, f.id, i, novo), `"${antigo}" corrigido para "${novo}"`);
+      if (guardar && novo && novo !== antigo) app.alterar(C.reescreverPalavra(app.dialogo, f.id, i, novo), `“${antigo}” corrigido para “${novo}”`);
       else span.textContent = antigo;
     };
     span.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); fechar(true); li.focus(); }
-      if (e.key === 'Escape') { e.preventDefault(); fechar(false); li.focus(); }
+      if (e.key === 'Escape') { e.preventDefault(); fechar(false); fecharBarra(); li.focus(); }
       e.stopPropagation();
     });
     span.addEventListener('blur', () => fechar(true), { once: true });
@@ -169,12 +197,14 @@ export function iniciarProva(app) {
   ol.addEventListener('click', e => {
     const li = e.target.closest('.frase'); if (!li) return;
     if (e.target.closest('.edicao, .barra-palavra')) return;
+    if (palavraAberta && !e.target.closest('.pal')) fecharBarra();
     const id = li.dataset.id, f = app.dialogo.frases.find(x => x.id === id);
     const pal = e.target.closest('.pal');
     if (app.passo === 'corrigir' && app.sel === id && pal && !pal.isContentEditable) { editarPalavra(pal, f, +pal.dataset.i); return; }
     escolher(id); // o primeiro clique escolhe a frase; o segundo, numa palavra, abre-a para correção
   });
   ol.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && palavraAberta) { e.preventDefault(); const li0 = ol.querySelector('.frase.sel'); fecharBarra(); if (li0) li0.focus(); return; }
     const pal = e.target.closest('.pal[tabindex]');
     if (pal && !pal.isContentEditable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const li2 = pal.closest('.frase'); editarPalavra(pal, app.dialogo.frases.find(x => x.id === li2.dataset.id), +pal.dataset.i); return; }
     const li = e.target.closest('.frase'); if (!li || e.target !== li) return;
@@ -192,8 +222,18 @@ export function iniciarProva(app) {
 
   function marcarAgora(id = app.motor.fraseEm(app.t)) {
     for (const li of ol.querySelectorAll('.frase.agora')) li.classList.remove('agora');
-    if (id) { const li = ol.querySelector(`[data-id="${id}"]`); if (li) li.classList.add('agora'); }
+    if (id) {
+      const li = ol.querySelector(`[data-id="${id}"]`);
+      if (li) {
+        li.classList.add('agora');
+        // a tocar, a lista acompanha a frase que se ouve (se não estiveres a escrever)
+        if (app.aTocar && !ol.querySelector('[contenteditable="true"],[contenteditable="plaintext-only"]')) li.scrollIntoView({ block: 'nearest' });
+      }
+    }
+    if (!app.sel) rodar();
   }
+  const idioma = () => { const o = app.dialogo && app.dialogo.origem; return (o && o.idioma) || app.dialogo.idioma || null; };
+  $('seguir').addEventListener('click', () => app.irPasso(app.passo === 'ajustar' ? 'exportar' : 'ajustar'));
   app.ouvir((tipo, dado) => {
     if (tipo === 'dialogo') { if (app.sel && !app.dialogo.frases.some(f => f.id === app.sel)) app.sel = null; desenhar(); }
     if (tipo === 'passo' && (dado === 'corrigir' || dado === 'ajustar')) desenhar();

@@ -79,3 +79,13 @@ test('ajustar o tempo de uma frase estica as palavras e mantém a ordem', () => 
   assert.equal(mover.frases[0].id, f.id, 'passa para o início da lista');
   assert.equal(C.ajustarTempo(d, f.id, 5, 4).frases.find(x => x.id === f.id).fim, 5.1, 'fim nunca antes do início');
 });
+
+test('juntar frases sobrepostas: a frase vai do primeiro início ao último fim', () => {
+  const d = lerDialogo(JSON.stringify({ frases: [
+    { voz: 'A', palavras: [{ texto: 'I', inicio: 1, fim: 1.5 }, { texto: 'am', inicio: 1.6, fim: 3.5 }] },
+    { voz: 'A', palavras: [{ texto: 'your', inicio: 2, fim: 2.2 }, { texto: 'mum', inicio: 2.3, fim: 2.6 }] },
+  ] }));
+  const j = C.juntarComAnterior(d, d.frases[1].id);
+  assert.equal(j.frases.length, 1);
+  assert.equal(j.frases[0].inicio, 1); assert.equal(j.frases[0].fim, 3.5);
+});

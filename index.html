@@ -27,7 +27,7 @@
 <main class="app" id="app">
   <section class="prova" aria-label="Texto da cena">
     <header class="topo">
-      <span class="marca">Visualizador de Diálogo</span>
+      <span class="marca"><span class="marca-longa">Visualizador de </span>Diálogo</span>
       <nav class="passos" aria-label="Passos">
         <a href="#carregar" data-passo="carregar">Carregar</a>
         <a href="#analisar" data-passo="analisar" hidden>Analisar</a>
@@ -55,13 +55,13 @@
         </div>
         <div class="retomar" id="retomar" hidden>
           <p id="retomar-texto"></p>
-          <button type="button" class="botao" id="retomar-sim">Retomar as correções</button>
+          <button type="button" class="botao principal" id="retomar-sim">Retomar as correções</button>
           <button type="button" class="botao-texto" id="retomar-nao">Abrir o ficheiro sem elas</button>
         </div>
         <p class="erro" id="erro-carregar" role="alert" hidden></p>
         <div class="acoes-carregar">
           <button type="button" class="botao principal" id="continuar" disabled>Continuar para a correção</button>
-          <button type="button" class="botao-texto" id="exemplo">Experimentar com a cena de exemplo (Hereditary)</button>
+          <button type="button" class="botao-texto" id="exemplo">Experimentar com a cena de exemplo (Hereditary, sem vídeo)</button>
         </div>
       </div>
     </div>
@@ -75,6 +75,7 @@
           <button type="button" class="seg" id="ver-duvidas" aria-pressed="false">Só dúvidas <b id="n-duvidas">0</b></button>
         </div>
         <p class="dica-prova" id="dica-prova"></p>
+        <button type="button" class="botao principal seguir" id="seguir"></button>
       </div>
       <ol class="lista-frases" id="frases"></ol>
     </div>
@@ -84,16 +85,26 @@
       <div class="exportar">
         <h1>Exportar a camada transparente</h1>
         <p class="lede">Sai um .zip com uma imagem PNG transparente por fotograma, na proporção do palco. No editor de vídeo, importa a pasta como sequência de imagens e põe-na por cima do vídeo.</p>
+        <h2 class="grupo">Formato</h2>
+        <div class="campos">
+          <label class="campo">Proporção
+            <select id="proporcao"><option value="video">Do vídeo</option><option value="4:5">4:5</option><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select></label>
+          <label class="campo">Cor
+            <select id="cor-modo"><option value="voz">Por voz e emoção</option><option value="unica">Uma só cor</option></select></label>
+          <label class="campo" id="cor-unica-l" hidden>Cor única<input type="color" id="cor-unica" value="#f3ecdf"></label>
+        </div>
+        <h2 class="grupo">Imagens</h2>
         <div class="campos">
           <label class="campo">Tamanho
             <select id="exp-tamanho"><option value="1080">Lado menor 1080 px</option><option value="720">Lado menor 720 px</option><option value="2160">Lado menor 2160 px (4K)</option><option value="video">Igual ao vídeo</option></select></label>
           <label class="campo">Imagens por segundo
             <select id="exp-fps"><option>24</option><option selected>25</option><option>30</option><option>60</option></select></label>
-          <label class="campo">De (s)<input type="number" id="exp-de" min="0" step="0.1" value="0" inputmode="decimal"></label>
-          <label class="campo">Até (s)<input type="number" id="exp-ate" min="0" step="0.1" value="0" inputmode="decimal"></label>
+          <label class="campo">De (s)<input type="text" id="exp-de" value="0" inputmode="decimal" autocomplete="off" spellcheck="false"></label>
+          <label class="campo">Até (s)<input type="text" id="exp-ate" value="0" inputmode="decimal" autocomplete="off" spellcheck="false"></label>
           <button type="button" class="botao-texto" id="exp-tudo">Cena toda</button>
         </div>
         <p class="nota" id="exp-info"></p>
+        <p class="nota" id="exp-movimento" hidden>O teu sistema pede menos movimento, por isso a pré-visualização está mais calma. A exportação sai sempre com o movimento todo.</p>
         <p class="erro" id="exp-safari" hidden>No Safari, a exportação de imagens transparentes não funciona. Abre a app no Chrome, no Edge ou no Firefox.</p>
         <div class="acoes-exportar">
           <button type="button" class="botao principal" id="exp-ir">Exportar sequência PNG (.zip)</button>
@@ -110,15 +121,18 @@
     <div class="palco-caixa" id="palco-caixa">
       <video id="video" playsinline preload="auto"></video>
       <div id="palco" class="palco"></div>
+      <p class="palco-vazio" id="palco-vazio">A pré-visualização aparece aqui depois de carregares a cena.</p>
+      <p class="palco-rotulo" id="palco-rotulo" hidden></p>
     </div>
     <div class="transporte">
-      <button type="button" class="icone claro" id="tocar" aria-label="Tocar" title="Tocar ou pausar (espaço)"><svg><use href="#i-tocar"/></svg></button>
-      <input type="range" id="tempo" min="0" max="1" step="0.01" value="0" aria-label="Tempo da cena">
+      <button type="button" class="icone claro" id="tocar" disabled aria-label="Tocar" title="Tocar ou pausar (espaço)"><svg><use href="#i-tocar"/></svg></button>
+      <input type="range" id="tempo" min="0" max="1" step="0.01" value="0" aria-label="Tempo da cena" disabled>
       <span class="tempo" id="tempo-txt">0,0 s</span>
-      <button type="button" class="interruptor" id="mostrar-video" role="switch" aria-checked="true" title="Mostrar ou esconder o vídeo por trás do texto (V)"><span class="trilho" aria-hidden="true"><span class="botao-trilho"></span></span>Vídeo</button>
+      <button type="button" class="interruptor" id="mostrar-video" role="switch" aria-checked="false" disabled title="Mostrar ou esconder o vídeo por trás do texto (V)"><span class="trilho" aria-hidden="true"><span class="botao-trilho"></span></span>Vídeo</button>
+      <button type="button" class="interruptor" id="com-movimento" role="switch" aria-checked="false" hidden title="O sistema pede menos movimento; liga para ver a animação como vai ser exportada"><span class="trilho" aria-hidden="true"><span class="botao-trilho"></span></span>Movimento</button>
     </div>
 
-    <div class="painel" id="painel-ajustar" hidden>
+    <div class="painel rolar" id="painel-ajustar" hidden>
       <div class="ambito" role="group" aria-label="O que estás a ajustar">
         <button type="button" class="seg" data-ambito="cena" aria-pressed="true">Cena</button>
         <button type="button" class="seg" data-ambito="voz" aria-pressed="false">Voz <span id="ambito-voz">A</span></button>
@@ -127,13 +141,6 @@
       <p class="ambito-dica" id="ambito-dica"></p>
       <div class="especimes" id="especimes"></div>
       <details class="efeitos" id="efeitos"><summary>Efeitos</summary><div id="efeitos-lista"></div></details>
-      <div class="cena-so" id="cena-so">
-        <label class="campo escuro">Cor
-          <select id="cor-modo"><option value="voz">Por voz e emoção</option><option value="unica">Uma só cor</option></select></label>
-        <label class="campo escuro" id="cor-unica-l" hidden>Cor única<input type="color" id="cor-unica" value="#f3ecdf"></label>
-        <label class="campo escuro">Proporção
-          <select id="proporcao"><option value="video">Do vídeo</option><option value="4:5">4:5</option><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select></label>
-      </div>
     </div>
     <div class="painel" id="painel-texto"><p id="painel-dica"></p></div>
   </section>

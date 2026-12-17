@@ -704,7 +704,7 @@ function hexRgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.slice(i,
 function mixColor(a,b,k){ if(a===b) return a; const A=hexRgb(a),B=hexRgb(b); return `rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*k)).join(',')})`; }
 const easeBack=x=>{const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2);};
 const easePop=x=>{const c=3.2;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2);}; // surpresa: ressalto maior e mais curto
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = n=>{ const x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); };
 
 function phraseAt(tt){
@@ -925,6 +925,8 @@ return {
   reiniciar,
   medirBase(){ measureBaseline(); },
   definirAjustes(fn){ ajusteDe=fn; reiniciar(); },
+  definirMovimentoReduzido(sim){ reduce=!!sim; },
+  get movimentoReduzido(){ return reduce; },
   definirCor(c){ COR.modo=c.modo||'voz'; if(c.unica) COR.unica=c.unica; reiniciar(); },
   duracao(){ return TOTAL; },
   fraseEm(t){ const i=phraseAt(t); return i>=0 ? (phrases[i].src||{}).id ?? null : null; },

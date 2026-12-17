@@ -15,7 +15,7 @@ export function iniciarCarregar(app) {
     const item = (rotulo, nome, extra) => { const li = document.createElement('li'); li.append(rotulo + ': '); const b = document.createElement('b'); b.textContent = nome; li.append(b, extra ? ' · ' + extra : ''); lista.append(li); };
     if (app.video.nome) item('Vídeo', app.video.nome, app.video.wh ? `${app.video.wh[0]}×${app.video.wh[1]}` : '');
     if (app.dialogo) item('Diálogo', app.nomeJson, `${app.dialogo.frases.length} frases · vozes ${[...new Set(app.dialogo.frases.map(f => f.voz))].sort().join(', ')}`);
-    continuar.disabled = !app.dialogo;
+    continuar.disabled = !app.dialogo || !!pendente; // com correções guardadas, primeiro escolhe-se o que fazer com elas
   }
 
   async function abrirJson(texto, nome) {
@@ -29,7 +29,7 @@ export function iniciarCarregar(app) {
       pendente = { guardado, chave };
       $('retomar-texto').textContent = `Tens correções deste ficheiro guardadas neste browser (${minutos(Date.now() - guardado.quando)}).`;
       $('retomar').hidden = false;
-    } else $('retomar').hidden = true;
+    } else { $('retomar').hidden = true; pendente = null; }
     mostrarCarregados();
   }
   async function abrirVideo(f) {
@@ -41,7 +41,7 @@ export function iniciarCarregar(app) {
     for (const f of fs) {
       if (/\.json$/i.test(f.name) || f.type === 'application/json') await abrirJson(await f.text(), f.name);
       else if (/^(video|audio)\//.test(f.type) || /\.(mp4|mov|webm|m4v|mp3|wav|m4a)$/i.test(f.name)) await abrirVideo(f);
-      else mostrarErro(`"${f.name}" não é um vídeo nem um ficheiro de diálogo. Escolhe um vídeo (.mp4, .mov, .webm) ou o .json da análise.`);
+      else mostrarErro(`“${f.name}” não é um vídeo nem um ficheiro de diálogo. Escolhe um vídeo (.mp4, .mov, .webm) ou o .json da análise.`);
     }
   }
   $('f-json').addEventListener('change', e => { ficheiros([...e.target.files]); e.target.value = ''; });
@@ -55,7 +55,7 @@ export function iniciarCarregar(app) {
     app.abrir(pendente.guardado.dialogo, app.nomeJson);
     $('retomar').hidden = true; app.mensagem('Sessão retomada.'); pendente = null; mostrarCarregados();
   });
-  $('retomar-nao').addEventListener('click', () => { if (pendente) apagarLocal(pendente.chave); $('retomar').hidden = true; pendente = null; });
+  $('retomar-nao').addEventListener('click', () => { if (pendente) apagarLocal(pendente.chave); $('retomar').hidden = true; pendente = null; mostrarCarregados(); });
   $('exemplo').addEventListener('click', async () => {
     try { const d = await app.lerExemplo(); await abrirJson(JSON.stringify(d), 'hereditary.dialogo.json'); }
     catch { mostrarErro('Não foi possível abrir a cena de exemplo.'); }

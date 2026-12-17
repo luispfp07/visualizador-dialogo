@@ -5,6 +5,11 @@ import { exportarSequencia, fontesEmbutidas, tamanhoSaida, descarregar } from '.
 
 const $ = id => document.getElementById(id);
 const mb = b => (b / 1048576).toFixed(1).replace('.', ',');
+const lerNum = id => { const v = parseFloat(String($(id).value).replace(',', '.')); return isFinite(v) ? v : 0; }; // aceita 12,5 e 12.5
+const pôrNum = (id, v) => { $(id).value = (+v).toFixed(1).replace('.', ','); };
+const duracaoTxt = s => s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
+// medido no Chrome do contentor: ~40 ms e ~32 KB por imagem de 1080×1350; escala com os píxeis
+const MS_REF = 40, KB_REF = 32, PX_REF = 1080 * 1350;
 
 export function iniciarExportar(app) {
   const msg = $('exp-msg'); let cancelar = false;
@@ -15,20 +20,24 @@ export function iniciarExportar(app) {
   function info() {
     if (!app.dialogo) return;
     const [w, h] = tamanho(), fps = +$('exp-fps').value;
-    const n = Math.max(0, Math.round((+$('exp-ate').value - +$('exp-de').value) * fps));
-    $('exp-info').textContent = `Vai sair: ${w}×${h} px, ${n} imagens (${fps} por segundo).`;
+    const n = Math.max(0, Math.round((lerNum('exp-ate') - lerNum('exp-de')) * fps));
+    const k = (w * h) / PX_REF, seg = n * MS_REF * k / 1000, megas = n * KB_REF * k / 1024;
+    $('exp-info').textContent = `Vai sair: ${w}×${h} px, ${n} imagens (${fps} por segundo). Cerca de ${duracaoTxt(seg)} a exportar e ${megas < 10 ? megas.toFixed(1).replace('.', ',') : Math.round(megas)} MB no .zip.`;
+    $('exp-info').classList.toggle('aviso', n > 1000);
+    if (n > 1000) $('exp-info').textContent += ' São muitas imagens: deixa o separador aberto e à frente até acabar.';
   }
-  function tudo() { $('exp-de').value = 0; $('exp-ate').value = app.duracao().toFixed(1); info(); }
+  function tudo() { pôrNum('exp-de', 0); pôrNum('exp-ate', app.duracao()); info(); }
   ['exp-tamanho', 'exp-fps', 'exp-de', 'exp-ate'].forEach(id => $(id).addEventListener('input', info));
   $('exp-tudo').addEventListener('click', tudo);
   $('exp-safari').hidden = CAPACIDADES.podeExportar;
   $('exp-ir').disabled = !CAPACIDADES.podeExportar;
 
   $('exp-ir').addEventListener('click', async () => {
-    const fps = +$('exp-fps').value, t0 = Math.max(0, +$('exp-de').value || 0), t1 = Math.min(app.duracao(), Math.max(t0, +$('exp-ate').value || 0));
-    if (Math.round((t1 - t0) * fps) < 1) { msg.textContent = 'O intervalo está vazio: escolhe "De" e "Até".'; return; }
-    const [OW, OH] = tamanho(), estavaATocar = app.aTocar;
+    const fps = +$('exp-fps').value, t0 = Math.max(0, lerNum('exp-de')), t1 = Math.min(app.duracao(), Math.max(t0, lerNum('exp-ate')));
+    if (Math.round((t1 - t0) * fps) < 1) { msg.textContent = 'O intervalo está vazio: escolhe “De” e “Até”.'; return; }
+    const [OW, OH] = tamanho(), estavaATocar = app.aTocar, reduzido = app.motor.movimentoReduzido;
     app.tocar(false); app.ocupado = true; cancelar = false;
+    app.motor.definirMovimentoReduzido(false); // exporta-se sempre o movimento todo, peça o sistema o que pedir
     $('exp-ir').disabled = true; $('exp-parar').hidden = false; $('exp-progresso').hidden = false; $('exp-barra').style.width = '0';
     msg.textContent = 'A preparar as fontes…';
     let r = null, erro = null;
@@ -52,7 +61,8 @@ export function iniciarExportar(app) {
         ].join('\r\n'),
       });
     } catch (e) { erro = e; }
-    app.ocupado = false; app.motor.reiniciar(); app.irPara(app.t); if (estavaATocar) app.tocar(true);
+    app.motor.definirMovimentoReduzido(reduzido);
+    app.ocupado = false; app.irPara(app.t, true); if (estavaATocar) app.tocar(true);
     $('exp-ir').disabled = !CAPACIDADES.podeExportar; $('exp-parar').hidden = true; $('exp-progresso').hidden = true;
     if (erro) { msg.textContent = erro.name === 'SecurityError' ? 'Este browser não deixa copiar o palco para imagem (acontece no Safari). Abre a app no Chrome, no Edge ou no Firefox.' : `A exportação falhou: ${erro.message || erro}`; return; }
     if (!r) { msg.textContent = 'Exportação cancelada.'; return; }
@@ -69,5 +79,24 @@ export function iniciarExportar(app) {
     catch (e) { msg.textContent = e && e.code === 'declined' ? 'Descarga cancelada.' : `Não foi possível descarregar aqui (${(e && e.code) || 'erro'}).`; }
   });
 
-  app.ouvir((tipo, dado) => { if (tipo === 'passo' && dado === 'exportar') { if (+$('exp-ate').value <= 0) tudo(); else info(); } });
+  // formato: proporção e cor da camada (mudam também a pré-visualização)
+  const corAtual = () => ({ modo: $('cor-modo').value, unica: $('cor-unica').value });
+  const guardar = (ajustes, m) => app.alterar({ ...app.dialogo, ajustes }, m);
+  $('cor-modo').addEventListener('change', () => guardar({ ...(app.dialogo.ajustes || {}), cor: corAtual() }, $('cor-modo').value === 'unica' ? 'uma só cor' : 'cor por voz e emoção'));
+  $('cor-unica').addEventListener('input', () => app.preverCor(corAtual()));
+  $('cor-unica').addEventListener('change', () => guardar({ ...(app.dialogo.ajustes || {}), cor: corAtual() }, `cor única ${$('cor-unica').value}`));
+  $('proporcao').addEventListener('change', () => guardar({ ...(app.dialogo.ajustes || {}), proporcao: $('proporcao').value }, `proporção ${$('proporcao').selectedOptions[0].textContent}`));
+  function formato() {
+    const aj = app.dialogo.ajustes || {}, cor = aj.cor || { modo: 'voz', unica: '#f3ecdf' };
+    $('cor-modo').value = cor.modo; $('cor-unica').value = cor.unica || '#f3ecdf'; $('cor-unica-l').hidden = cor.modo !== 'unica';
+    $('proporcao').value = aj.proporcao || 'video';
+    $('proporcao').options[0].textContent = app.video.wh ? `Do vídeo (${app.video.wh[0]}×${app.video.wh[1]})` : 'Do vídeo (sem vídeo: 4:5)';
+    $('exp-movimento').hidden = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  app.ouvir((tipo, dado) => {
+    if (app.passo !== 'exportar' || !app.dialogo) return;
+    if (tipo === 'passo') { formato(); if (lerNum('exp-ate') <= 0) tudo(); else info(); }
+    if (tipo === 'dialogo') { formato(); info(); }
+  });
 }

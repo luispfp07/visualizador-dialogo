@@ -31,7 +31,13 @@ app.motor = motor;
 // ---------- avisos entre módulos ----------
 app.ouvir = fn => app.ouvintes.add(fn);
 app.avisar = (tipo, dado) => { for (const fn of app.ouvintes) fn(tipo, dado); };
-app.mensagem = txt => { txt = txt || ''; $('mensagem').textContent = txt.charAt(0).toUpperCase() + txt.slice(1) + (txt && !/[.!?]$/.test(txt) ? '.' : ''); };
+// aviso curto do que acabou de acontecer: flutua por cima do texto e some sozinho
+let tMensagem = 0;
+app.mensagem = txt => {
+  txt = txt || ''; clearTimeout(tMensagem);
+  $('mensagem').textContent = txt.charAt(0).toUpperCase() + txt.slice(1) + (txt && !/[.!?]$/.test(txt) ? '.' : '');
+  if (txt) tMensagem = setTimeout(() => { $('mensagem').textContent = ''; }, 5000);
+};
 
 // ---------- o diálogo ----------
 function aplicar() {
@@ -41,6 +47,7 @@ function aplicar() {
   motor.definirAjustes(f => resolver(d.ajustes, f));
   aplicarProporcao();
   tempo.max = app.duracao().toFixed(2);
+  $('palco-vazio').hidden = true; btTocar.disabled = false; tempo.disabled = false;
   $('desfazer').disabled = !app.hist.podeDesfazer; $('refazer').disabled = !app.hist.podeRefazer;
   motor.render(app.t);
   app.avisar('dialogo', d);
@@ -74,6 +81,7 @@ app.carregarVideo = (ficheiro) => new Promise((res, rej) => {
   video.src = URL.createObjectURL(ficheiro); app.video.nome = ficheiro.name;
   video.onloadedmetadata = () => {
     app.video.wh = video.videoWidth && video.videoHeight ? [video.videoWidth, video.videoHeight] : null;
+    btVideo.disabled = false; app.mostrarVideo(true);
     if (app.dialogo) aplicarProporcao(); tempo.max = app.duracao().toFixed(2); res(app.video);
   };
   video.onerror = () => rej(new Error('Este browser não consegue abrir este vídeo. Experimenta um .mp4 (H.264).'));
@@ -82,7 +90,7 @@ function aplicarProporcao() {
   const p = app.dialogo && app.dialogo.ajustes && app.dialogo.ajustes.proporcao || 'video';
   const ar = PROPORCOES[p] || (app.video.wh ? app.video.wh[0] / app.video.wh[1] : 0.8);
   caixa.style.setProperty('--ar', String(ar)); app.ar = ar;
-  motor.reiniciar(); motor.render(app.t);
+  app.irPara(app.t, true);
 }
 app.aplicarProporcao = aplicarProporcao;
 // assentar: desenha também os 0,8 s anteriores, para a frase aparecer já entrada e não a meio da transição
@@ -105,6 +113,23 @@ video.addEventListener('ended', () => app.tocar(false));
 const btVideo = $('mostrar-video');
 app.mostrarVideo = (sim = btVideo.getAttribute('aria-checked') !== 'true') => { btVideo.setAttribute('aria-checked', String(sim)); caixa.classList.toggle('sem-video', !sim); };
 btVideo.addEventListener('click', () => app.mostrarVideo());
+// o sistema pede menos movimento: a pré-visualização acalma, mas pode ligar-se para ver o que vai ser exportado
+const btMov = $('com-movimento'), sistemaReduz = matchMedia('(prefers-reduced-motion: reduce)');
+function movimentoDoSistema() { btMov.hidden = !sistemaReduz.matches; app.comMovimento(btMov.getAttribute('aria-checked') === 'true'); }
+app.comMovimento = (sim) => {
+  btMov.setAttribute('aria-checked', String(sim)); motor.definirMovimentoReduzido(sistemaReduz.matches && !sim);
+  if (app.dialogo) app.irPara(app.t, true);
+};
+btMov.addEventListener('click', () => app.comMovimento(btMov.getAttribute('aria-checked') !== 'true'));
+sistemaReduz.addEventListener('change', movimentoDoSistema);
+// repetir uma frase em ciclo (Ajustar): ao mexer num slider vê-se o efeito na frase em causa
+app.repetir = null;
+app.repetirFrase = (f) => {
+  if (!f) { app.repetir = null; return; }
+  const novo = !app.repetir || app.repetir.id !== f.id;
+  app.repetir = { id: f.id, ini: Math.max(0, f.inicio - 0.2), fim: f.fim + 0.4 }; // a frase some em fim+0,45 s nas pausas longas
+  if (novo || !app.aTocar) { app.irPara(app.repetir.ini, true); app.tocar(true); }
+};
 function mostrarTempo() { tempo.value = app.t; tempoTxt.textContent = app.t.toFixed(1).replace('.', ',') + ' s'; }
 
 let ultimo = null;
@@ -113,6 +138,7 @@ function ciclo(ts) {
   if (app.dialogo && !app.ocupado) {
     if (app.temVideo() && app.aTocar) app.t = video.currentTime;
     else if (app.aTocar) { if (ultimo != null) { app.t += Math.min(0.1, (ts - ultimo) / 1000); if (app.t > app.duracao()) { app.t = app.duracao(); app.tocar(false); } } ultimo = ts; }
+    if (app.aTocar && app.repetir && app.t >= app.repetir.fim) { app.irPara(app.repetir.ini, true); if (app.temVideo()) video.play().catch(() => {}); }
     if (app.aTocar) { motor.render(app.t); mostrarTempo(); }
   }
   requestAnimationFrame(ciclo);
@@ -138,17 +164,21 @@ function mostrarPasso() {
   $('painel-ajustar').hidden = p !== 'ajustar';
   $('painel-texto').hidden = p === 'ajustar';
   $('painel-dica').textContent = {
-    carregar: 'A pré-visualização aparece aqui quando carregares a cena.',
     corrigir: 'Clica numa frase para a corrigir. Clica numa palavra da frase escolhida para a reescrever.',
     exportar: 'Exporta-se o que vês aqui, no tamanho que escolheres.',
   }[p] || '';
+  if (p !== 'ajustar') { if (app.repetir && app.aTocar) app.tocar(false); app.repetir = null; $('palco-rotulo').hidden = true; }
+  app.mensagem('');
   atualizarPassos(); app.avisar('passo', p);
+  // o palco muda de tamanho entre passos: voltar a desenhar a frase do tempo atual, já entrada
+  if (app.dialogo) requestAnimationFrame(() => app.irPara(app.t, true));
 }
 app.irPasso = p => { if (location.hash === '#' + p) mostrarPasso(); else location.hash = p; };
 addEventListener('hashchange', mostrarPasso);
 
 // ---------- teclado ----------
-const aEscrever = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+// a escrever = num campo de texto (num slider ou numa caixa, Ctrl+Z continua a ser o da app)
+const aEscrever = el => el && (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && !/^(range|checkbox|radio|button|color)$/.test(el.type)));
 addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !aEscrever(document.activeElement)) { e.preventDefault(); e.shiftKey ? refazer() : desfazer(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !aEscrever(document.activeElement)) { e.preventDefault(); refazer(); return; }
@@ -164,6 +194,7 @@ app.lerExemplo = async () => {
 iniciarCarregar(app); iniciarProva(app); iniciarAjustar(app); iniciarExportar(app);
 await Promise.all([document.fonts.load('100px "Dito"', 'ABÇÃ'), document.fonts.load('100px "Dito Serif"', 'ABÇÃ')]).catch(() => {});
 motor.medirBase();
+movimentoDoSistema();
 mostrarPasso();
 requestAnimationFrame(ciclo);
 window.__app = app; // para os testes

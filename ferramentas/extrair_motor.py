@@ -80,6 +80,8 @@ troca("if(poster && FX.letra && o.li===o.w.hold && !reduce){ const pr=clamp((tt-
       "if(poster && FXk(p,'letra')>0 && o.li===o.w.hold && !reduce){ const pr=clamp((tt-o.w.start)/Math.max(0.12,o.w.end-o.w.start),0,1), e2=(1-(1-pr)*(1-pr))*FXk(p,'letra');")
 troca('if(FX.massa && o.w.int>=Math.max(0.6,fxMu(p.v)+0.18)){ const ws2=tt-o.w.start; if(ws2>=0&&ws2<0.5) a={...a, wght:clamp(a.wght+140*Math.exp(-ws2*9),100,1000)}; }',
       "if(FXk(p,'massa')>0 && o.w.int>=Math.max(0.6,fxMu(p.v)+0.18)){ const ws2=tt-o.w.start; if(ws2>=0&&ws2<0.5) a={...a, wght:clamp(a.wght+140*FXk(p,'massa')*Math.exp(-ws2*9),100,1000)}; }")
+# 6. movimento reduzido: a preferência do sistema só vale para a pré-visualização; a exportação pede movimento completo
+troca("const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;", "let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;")
 assert 'FX.' not in src and 'wordEls' not in src and 'scrub' not in src, 'ficou uma ligação à página da demo'
 
 CABECA = '''// GERADO por ferramentas/extrair_motor.py a partir do <script> da demo v40 (vozes_v40.html). Não editar à mão:
@@ -102,6 +104,8 @@ return {
   reiniciar,
   medirBase(){ measureBaseline(); },
   definirAjustes(fn){ ajusteDe=fn; reiniciar(); },
+  definirMovimentoReduzido(sim){ reduce=!!sim; },
+  get movimentoReduzido(){ return reduce; },
   definirCor(c){ COR.modo=c.modo||'voz'; if(c.unica) COR.unica=c.unica; reiniciar(); },
   duracao(){ return TOTAL; },
   fraseEm(t){ const i=phraseAt(t); return i>=0 ? (phrases[i].src||{}).id ?? null : null; },
