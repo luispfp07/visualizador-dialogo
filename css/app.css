@@ -5,6 +5,7 @@ html,body{margin:0;height:100%}
 body{font-family:var(--tipo-interface);font-size:var(--tipo-corpo);line-height:var(--entrelinha-corpo);color:var(--cor-prova-texto);background:var(--cor-prova-fundo);font-variant-numeric:var(--tipo-numeros)}
 ::selection{background:var(--cor-selecao-fundo);color:var(--cor-selecao-texto)}
 [hidden]{display:none !important}
+.so-leitores{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:var(--traco-marca) solid var(--cor-foco);outline-offset:var(--traco-marca)}
 .camara :focus-visible{outline-color:var(--cor-camara-foco)}
@@ -106,6 +107,7 @@ select.ficha{padding-right:var(--esp-2)}
 /* ---------- CÂMARA ---------- */
 .camara{display:flex;flex-direction:column;gap:var(--esp-4);padding:var(--esp-4) var(--esp-5);background:var(--cor-camara-fundo);color:var(--cor-camara-texto);overflow:auto}
 .palco-caixa{position:relative;align-self:center;aspect-ratio:var(--ar,4/5);width:min(100%,calc(58dvh * var(--ar,0.8)));background:var(--cor-palco-fundo);border-radius:var(--raio-pequeno);overflow:hidden;flex:none}
+.app[data-passo="ajustar"] .palco-caixa{width:min(100%,calc(42dvh * var(--ar,0.8)))}
 .palco-caixa video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .palco-caixa.sem-video video{visibility:hidden}
 .palco{position:absolute;inset:0}

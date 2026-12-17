@@ -133,7 +133,7 @@ function atualizarPassos() {
 function mostrarPasso() {
   let p = location.hash.slice(1);
   if (!PASSOS.includes(p) || (p !== 'carregar' && !app.dialogo) || (p === 'analisar' && !CAPACIDADES.podeAnalisar)) p = app.dialogo ? 'corrigir' : 'carregar';
-  app.passo = p;
+  app.passo = p; $('app').dataset.passo = p;
   $('ecra-carregar').hidden = p !== 'carregar';
   $('ecra-prova').hidden = !(p === 'corrigir' || p === 'ajustar');
   $('ecra-exportar').hidden = p !== 'exportar';

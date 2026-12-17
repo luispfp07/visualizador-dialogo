@@ -37,6 +37,7 @@ export function iniciarProva(app) {
     const porFrase = new Map();
     for (const x of duv) { if (!porFrase.has(x.idFrase)) porFrase.set(x.idFrase, []); porFrase.get(x.idFrase).push(x); }
     $('n-duvidas').textContent = String(duv.length);
+    $('titulo-prova').textContent = app.passo === 'ajustar' ? 'Ajustar a expressividade' : 'Corrigir o texto da cena';
     $('dica-prova').textContent = app.passo === 'ajustar'
       ? 'Escolhe uma frase para ajustar só essa frase ou a voz dela.'
       : duv.length ? 'As palavras e emoções de que a análise duvida estão circuladas a vermelho.' : 'A análise não deixou dúvidas nesta cena.';
@@ -53,7 +54,7 @@ export function iniciarProva(app) {
     const txt = el('span', { class: 'txt' });
     f.palavras.forEach((w, i) => {
       if (i) txt.append(' ');
-      txt.append(el('span', { class: 'pal' + (dPal.has(i) ? ' duvida' : '') + (w.momento ? ' momento' : ''), 'data-i': i,
+      txt.append(el('span', { class: 'pal' + (dPal.has(i) ? ' duvida' : '') + (w.momento ? ' momento' : ''), 'data-i': i, tabindex: sel && corrigir ? '0' : null,
         title: dPal.has(i) ? `A análise não tem a certeza desta palavra (${Math.round(w.medidas.confianca_transcricao * 100)}%)` : null }, w.texto));
     });
     const mg = el('span', { class: 'mg' });
@@ -150,6 +151,8 @@ export function iniciarProva(app) {
     escolher(id); // o primeiro clique escolhe a frase; o segundo, numa palavra, abre-a para correção
   });
   ol.addEventListener('keydown', e => {
+    const pal = e.target.closest('.pal[tabindex]');
+    if (pal && !pal.isContentEditable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const li2 = pal.closest('.frase'); editarPalavra(pal, app.dialogo.frases.find(x => x.id === li2.dataset.id), +pal.dataset.i); return; }
     const li = e.target.closest('.frase'); if (!li || e.target !== li) return;
     const irmaos = [...ol.querySelectorAll('.frase')], i = irmaos.indexOf(li);
     if (e.key === 'ArrowDown' && irmaos[i + 1]) { e.preventDefault(); escolher(irmaos[i + 1].dataset.id); }
