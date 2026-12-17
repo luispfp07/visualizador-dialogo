@@ -1,0 +1,81 @@
+/* Visualizador de Diálogo · sistema da direção B "Prova tipográfica" (17 dez 2026)
+   Fonte da verdade: tokens.json (W3C DTCG). Este ficheiro é a mesma coisa em CSS.
+   Regra: os componentes usam SÓ a camada semântica (--cor-*, --esp-*, --tipo-*, --raio-*, --mov-*).
+   A camada primitiva (--p-*) existe para a semântica apontar para ela.
+   Duas zonas fixas, sem tema claro/escuro: PROVA (papel, à esquerda: texto e correção)
+   e CÂMARA (escuro, à direita: vídeo, sliders-espécime, exportação). Escuro na câmara para julgar o vídeo. */
+:root{
+  /* ---- primitivos ---- */
+  --p-papel-100:#f4f3ee; --p-papel-200:#e9e8e2; --p-papel-300:#d9d7cd; --p-papel-400:#c9c7bd; --p-papel-500:#bdbab0;
+  --p-tinta-900:#1b1b1b; --p-tinta-700:#5e5c54; --p-branco:#ffffff;
+  --p-camara-900:#1d1d1b; --p-camara-800:#262624; --p-camara-700:#3c3b37; --p-camara-600:#4a4944;
+  --p-camara-300:#a9a79d; --p-camara-400:#8c8a80; --p-camara-100:#ecebe4;
+  --p-revisao-600:#c21f16; --p-revisao-500:#d6261c;
+  --p-ok-600:#2f6b3a; --p-aviso-600:#8a5a00;
+  /* vozes: claras = as do lettering (sobre escuro/vídeo); escuras = rótulos sobre papel */
+  --p-laranja-claro:#f99532; --p-laranja-escuro:#a24f00;
+  --p-lilas-claro:#be9df9;   --p-lilas-escuro:#7457a3;
+  --p-menta-claro:#8ef6d3;   --p-menta-escuro:#0e6f56;
+
+  /* ---- semânticos: zona PROVA ---- */
+  --cor-prova-fundo:var(--p-papel-200);
+  --cor-prova-fundo-elevado:var(--p-branco);      /* frase selecionada */
+  --cor-prova-fundo-controlo:var(--p-papel-100);  /* chips, campos */
+  --cor-prova-texto:var(--p-tinta-900);
+  --cor-prova-texto-secundario:var(--p-tinta-700); /* 5,5:1 */
+  --cor-prova-linha:var(--p-papel-300);
+  --cor-prova-borda:var(--p-papel-400);
+  --cor-prova-borda-controlo:var(--p-papel-500);
+  --cor-revisao:var(--p-revisao-600);             /* dúvidas, passo atual, ação principal; 4,9:1 */
+  --cor-revisao-texto-sobre:var(--p-branco);
+  --cor-selecao-fundo:var(--p-tinta-900);          /* chip ligado */
+  --cor-selecao-texto:var(--p-branco);
+  --cor-foco:var(--p-revisao-600);
+
+  /* ---- semânticos: zona CÂMARA ---- */
+  --cor-camara-fundo:var(--p-camara-900);
+  --cor-camara-fundo-controlo:var(--p-camara-800);
+  --cor-camara-texto:var(--p-camara-100);
+  --cor-camara-texto-secundario:var(--p-camara-300);   /* 7:1 */
+  --cor-camara-texto-inativo:var(--p-camara-400);      /* 4,9:1, espécimes fora do valor */
+  --cor-camara-linha:var(--p-camara-700);
+  --cor-camara-borda:var(--p-camara-600);
+  --cor-camara-selecao-fundo:var(--p-camara-100);
+  --cor-camara-selecao-texto:var(--p-tinta-900);
+  --cor-camara-foco:var(--p-camara-100);
+
+  /* ---- estados ---- */
+  --cor-estado-erro:var(--p-revisao-600);
+  --cor-estado-ok:var(--p-ok-600);
+  --cor-estado-aviso:var(--p-aviso-600);
+
+  /* ---- vozes (A, B, C repetem-se em xadrez nas 9 posições; o motor do lettering calcula a cor final) ---- */
+  --cor-voz-laranja:var(--p-laranja-claro);   --cor-voz-laranja-rotulo:var(--p-laranja-escuro);
+  --cor-voz-lilas:var(--p-lilas-claro);       --cor-voz-lilas-rotulo:var(--p-lilas-escuro);
+  --cor-voz-menta:var(--p-menta-claro);       --cor-voz-menta-rotulo:var(--p-menta-escuro);
+
+  /* ---- espaço (base 4) ---- */
+  --esp-1:4px; --esp-2:8px; --esp-3:12px; --esp-4:16px; --esp-5:24px; --esp-6:32px; --esp-7:48px;
+  --esp-alvo-min:44px;  /* alvo mínimo de clique */
+
+  /* ---- tipo: escala 1,2; Atkinson na interface, Dito só nos espécimes e no palco ---- */
+  --tipo-interface:"Atkinson Hyperlegible Next",system-ui,sans-serif;
+  --tipo-lettering:"Dito",sans-serif; --tipo-lettering-serif:"Dito Serif",serif;
+  --tipo-numeros:tabular-nums;
+  --tipo-12:12px; --tipo-13:13px; --tipo-14:14px; --tipo-16:16px; --tipo-18:18px; --tipo-21:21px; --tipo-26:26px;
+  --tipo-texto-prova:var(--tipo-21);   /* a transcrição: o maior texto da interface */
+  --tipo-corpo:var(--tipo-14); --tipo-rotulo:var(--tipo-13); --tipo-pequeno:var(--tipo-12);
+  --tipo-titulo:var(--tipo-18); --tipo-especime:28px;
+  --peso-normal:400; --peso-medio:500; --peso-forte:700;
+  --entrelinha-texto:1.35; --entrelinha-corpo:1.45;
+
+  /* ---- forma ---- */
+  --raio-pequeno:4px; --raio-controlo:6px; --raio-cartao:8px; --raio-pilula:999px;
+  --traco-fino:1px; --traco-marca:2px;  /* círculo de dúvida e sublinhado do passo atual */
+  --sombra-elevada:0 6px 18px -10px rgba(27,27,27,.35);
+
+  /* ---- movimento (interface; o lettering tem o seu próprio tempo) ---- */
+  --mov-rapido:150ms; --mov-normal:200ms; --mov-lento:250ms;
+  --mov-curva:cubic-bezier(.16,1,.3,1);
+}
+@media (prefers-reduced-motion:reduce){:root{--mov-rapido:0ms;--mov-normal:0ms;--mov-lento:0ms}}
