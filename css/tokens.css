@@ -9,7 +9,7 @@
   --p-papel-100:#f4f3ee; --p-papel-200:#e9e8e2; --p-papel-300:#d9d7cd; --p-papel-400:#c9c7bd; --p-papel-500:#bdbab0;
   --p-tinta-900:#1b1b1b; --p-tinta-700:#5e5c54; --p-branco:#ffffff;
   --p-camara-900:#1d1d1b; --p-camara-800:#262624; --p-camara-700:#3c3b37; --p-camara-600:#4a4944;
-  --p-camara-300:#a9a79d; --p-camara-400:#8c8a80; --p-camara-100:#ecebe4;
+  --p-palco-950:#0c0b0a; --p-camara-300:#a9a79d; --p-camara-400:#8c8a80; --p-camara-100:#ecebe4;
   --p-revisao-600:#c21f16; --p-revisao-500:#d6261c;
   --p-ok-600:#2f6b3a; --p-aviso-600:#8a5a00;
   /* vozes: claras = as do lettering (sobre escuro/vídeo); escuras = rótulos sobre papel */
@@ -43,6 +43,7 @@
   --cor-camara-selecao-fundo:var(--p-camara-100);
   --cor-camara-selecao-texto:var(--p-tinta-900);
   --cor-camara-foco:var(--p-camara-100);
+  --cor-palco-fundo:var(--p-palco-950);            /* atrás do lettering quando o vídeo está escondido (o da demo) */
 
   /* ---- estados ---- */
   --cor-estado-erro:var(--p-revisao-600);

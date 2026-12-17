@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualizador de Diálogo</title>
+<meta name="claude:search" content="App para transformar a fala de uma cena de vídeo em lettering animado com uma fonte variável. Carrega-se o vídeo e o ficheiro de diálogo, corrige-se a transcrição como numa prova de gráfica, afina-se a expressividade com sliders em forma de espécime tipográfico e exporta-se uma camada transparente. Ecrã dividido: papel claro com o texto à esquerda, painel escuro com o vídeo à direita.">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/palco.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-tocar" viewBox="0 0 20 20"><path d="M6 4.5v11l9-5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 20 20"><path d="M6 4.5h3v11H6zM11 4.5h3v11h-3z" fill="currentColor"/></symbol>
+  <symbol id="i-desfazer" viewBox="0 0 20 20"><path d="M7.5 5 3.5 9l4 4M4 9h8a4.5 4.5 0 0 1 0 9h-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-refazer" viewBox="0 0 20 20"><path d="M12.5 5l4 4-4 4M16 9H8a4.5 4.5 0 0 0 0 9h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ouvir" viewBox="0 0 20 20"><path d="M3.5 7.5h3l4-3.5v12l-4-3.5h-3zM13.5 7a4 4 0 0 1 0 6M15.5 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cortar" viewBox="0 0 20 20"><circle cx="5.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 12.5 15 3M13 12.5 5 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-juntar" viewBox="0 0 20 20"><path d="M10 16V6M6 9.5 10 5.5l4 4M4 3h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-apagar" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-momento" viewBox="0 0 20 20"><path d="M10 3.5l1.9 4.1 4.5.5-3.4 3 1 4.4L10 13.2l-4 2.3 1-4.4-3.4-3 4.5-.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-olho" viewBox="0 0 20 20"><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.3" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-repor" viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5M4 3.5V7h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <section class="prova" aria-label="Texto da cena">
+    <header class="topo">
+      <span class="marca">Visualizador de Diálogo</span>
+      <nav class="passos" aria-label="Passos">
+        <a href="#carregar" data-passo="carregar">Carregar</a>
+        <a href="#analisar" data-passo="analisar" hidden>Analisar</a>
+        <a href="#corrigir" data-passo="corrigir">Corrigir</a>
+        <a href="#ajustar" data-passo="ajustar">Ajustar</a>
+        <a href="#exportar" data-passo="exportar">Exportar</a>
+      </nav>
+      <div class="historico">
+        <button type="button" class="icone" id="desfazer" disabled aria-label="Desfazer" title="Desfazer (Ctrl+Z)"><svg><use href="#i-desfazer"/></svg></button>
+        <button type="button" class="icone" id="refazer" disabled aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)"><svg><use href="#i-refazer"/></svg></button>
+      </div>
+    </header>
+    <p class="aviso-acao" id="mensagem" role="status" aria-live="polite"></p>
+
+    <!-- CARREGAR -->
+    <div class="ecra" id="ecra-carregar">
+      <div class="carregar">
+        <h1>Começa por carregar a cena</h1>
+        <p class="lede">O vídeo dá o som e a imagem de fundo. O ficheiro de diálogo (.json) traz o texto, as vozes e as medidas da análise.</p>
+        <div class="zona" id="zona">
+          <label class="botao-ficheiro"><span>Escolher vídeo</span><input type="file" id="f-video" accept="video/*,audio/*"></label>
+          <label class="botao-ficheiro"><span>Escolher ficheiro de diálogo</span><input type="file" id="f-json" accept=".json,application/json"></label>
+          <p class="zona-dica">Também podes largar os dois ficheiros aqui.</p>
+          <ul class="carregados" id="carregados"></ul>
+        </div>
+        <div class="retomar" id="retomar" hidden>
+          <p id="retomar-texto"></p>
+          <button type="button" class="botao" id="retomar-sim">Retomar</button>
+          <button type="button" class="botao-texto" id="retomar-nao">Começar do ficheiro</button>
+        </div>
+        <p class="erro" id="erro-carregar" role="alert" hidden></p>
+        <div class="acoes-carregar">
+          <button type="button" class="botao principal" id="continuar" disabled>Continuar para a correção</button>
+          <button type="button" class="botao-texto" id="exemplo">Experimentar com a cena de exemplo (Hereditary)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CORRIGIR / AJUSTAR: a prova -->
+    <div class="ecra" id="ecra-prova" hidden>
+      <div class="barra-prova">
+        <div class="filtro" role="group" aria-label="Que frases mostrar">
+          <button type="button" class="seg" id="ver-todas" aria-pressed="true">Todas as frases</button>
+          <button type="button" class="seg" id="ver-duvidas" aria-pressed="false">Só dúvidas <b id="n-duvidas">0</b></button>
+        </div>
+        <p class="dica-prova" id="dica-prova"></p>
+      </div>
+      <ol class="lista-frases" id="frases"></ol>
+    </div>
+
+    <!-- EXPORTAR -->
+    <div class="ecra" id="ecra-exportar" hidden>
+      <div class="exportar">
+        <h1>Exportar a camada transparente</h1>
+        <p class="lede">Sai um .zip com uma imagem PNG transparente por fotograma, na proporção do palco. No editor de vídeo, importa a pasta como sequência de imagens e põe-na por cima do vídeo.</p>
+        <div class="campos">
+          <label class="campo">Tamanho
+            <select id="exp-tamanho"><option value="1080">Lado menor 1080 px</option><option value="720">Lado menor 720 px</option><option value="2160">Lado menor 2160 px (4K)</option><option value="video">Igual ao vídeo</option></select></label>
+          <label class="campo">Imagens por segundo
+            <select id="exp-fps"><option>24</option><option selected>25</option><option>30</option><option>60</option></select></label>
+          <label class="campo">De (s)<input type="number" id="exp-de" min="0" step="0.1" value="0" inputmode="decimal"></label>
+          <label class="campo">Até (s)<input type="number" id="exp-ate" min="0" step="0.1" value="0" inputmode="decimal"></label>
+          <button type="button" class="botao-texto" id="exp-tudo">Cena toda</button>
+        </div>
+        <p class="nota" id="exp-info"></p>
+        <p class="erro" id="exp-safari" hidden>No Safari, a exportação de imagens transparentes não funciona. Abre a app no Chrome, no Edge ou no Firefox.</p>
+        <div class="acoes-exportar">
+          <button type="button" class="botao principal" id="exp-ir">Exportar sequência PNG (.zip)</button>
+          <button type="button" class="botao" id="exp-parar" hidden>Cancelar</button>
+          <button type="button" class="botao" id="exp-json">Guardar o .json corrigido</button>
+        </div>
+        <div class="progresso" id="exp-progresso" hidden><div id="exp-barra"></div></div>
+        <p class="nota" id="exp-msg" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="camara" aria-label="Pré-visualização">
+    <div class="palco-caixa" id="palco-caixa">
+      <video id="video" playsinline preload="auto"></video>
+      <div id="palco" class="palco"></div>
+    </div>
+    <div class="transporte">
+      <button type="button" class="icone claro" id="tocar" aria-label="Tocar" title="Tocar ou pausar (espaço)"><svg><use href="#i-tocar"/></svg></button>
+      <input type="range" id="tempo" min="0" max="1" step="0.01" value="0" aria-label="Tempo da cena">
+      <span class="tempo" id="tempo-txt">0,0 s</span>
+      <button type="button" class="icone claro" id="esconder-video" aria-pressed="false" aria-label="Esconder o vídeo" title="Esconder o vídeo"><svg><use href="#i-olho"/></svg></button>
+    </div>
+
+    <div class="painel" id="painel-ajustar" hidden>
+      <div class="ambito" role="group" aria-label="O que estás a ajustar">
+        <button type="button" class="seg" data-ambito="cena" aria-pressed="true">Cena</button>
+        <button type="button" class="seg" data-ambito="voz" aria-pressed="false">Voz <span id="ambito-voz">A</span></button>
+        <button type="button" class="seg" data-ambito="frase" aria-pressed="false">Esta frase</button>
+      </div>
+      <p class="ambito-dica" id="ambito-dica"></p>
+      <div class="especimes" id="especimes"></div>
+      <details class="efeitos" id="efeitos"><summary>Efeitos</summary><div id="efeitos-lista"></div></details>
+      <div class="cena-so" id="cena-so">
+        <label class="campo escuro">Cor
+          <select id="cor-modo"><option value="voz">Por voz e emoção</option><option value="unica">Uma só cor</option></select></label>
+        <label class="campo escuro" id="cor-unica-l" hidden>Cor única<input type="color" id="cor-unica" value="#f3ecdf"></label>
+        <label class="campo escuro">Proporção
+          <select id="proporcao"><option value="video">Do vídeo</option><option value="4:5">4:5</option><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select></label>
+      </div>
+    </div>
+    <div class="painel" id="painel-texto"><p id="painel-dica"></p></div>
+  </section>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
