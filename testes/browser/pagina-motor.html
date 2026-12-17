@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Teste do motor</title>
+<link rel="stylesheet" href="../../css/palco.css">
+<style id="fontes"></style>
+<style>body{margin:0;background:#121110;padding:28px} #palco{width:440px;height:550px;background:#0c0b0a;border-radius:6px}</style>
+<div id="palco"></div>
+<script type="module">
+import { criarMotor } from '../../js/motor/motor.js';
+const q = new URLSearchParams(location.search);
+const sufixo = q.get('fontes') === 'originais' ? null : '-sub';
+const dito = sufixo ? '../../fontes/Dito-sub.woff2' : '../../../../fonte/dito/Dito-VF.woff2';
+const serif = sufixo ? '../../fontes/DitoSerif-sub.woff2' : '../../../../fonte/dito/DitoSerif-VF.woff2';
+document.getElementById('fontes').textContent = `@font-face{font-family:"Dito";src:url(${dito}) format("woff2");font-display:block}@font-face{font-family:"Dito Serif";src:url(${serif}) format("woff2");font-display:block}`;
+await Promise.all([document.fonts.load('100px "Dito"','ABÇÃ'), document.fonts.load('100px "Dito Serif"','ABÇÃ')]);
+const J = await (await fetch('../../exemplos/hereditary.dialogo.json')).json();
+const motor = criarMotor(document.getElementById('palco'));
+motor.medirBase(); motor.carregar(J); motor.render(0);
+window.motor = motor; window.pronto = true;
+</script>
