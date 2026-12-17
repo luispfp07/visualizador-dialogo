@@ -5,9 +5,9 @@ export class ErroDados extends Error {}
 
 export function lerDialogo(texto) {
   let d;
-  try { d = JSON.parse(texto); } catch { throw new ErroDados('Este ficheiro não é um ficheiro de diálogo (não se consegue ler como .json).'); }
+  try { d = JSON.parse(texto); } catch { throw new ErroDados('Este ficheiro não é um ficheiro de diálogo: não se lê como .json. Escolhe o .json que saiu do caderno de análise.'); }
   if (!d || typeof d !== 'object' || !Array.isArray(d.frases)) {
-    throw new ErroDados('Este .json não é um ficheiro de diálogo: falta a lista de frases.');
+    throw new ErroDados('Este .json não é um ficheiro de diálogo: não tem a lista de frases. Escolhe o .json que saiu do caderno de análise.');
   }
   return normalizar(d);
 }

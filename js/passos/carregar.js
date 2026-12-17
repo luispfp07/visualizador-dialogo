@@ -21,7 +21,7 @@ export function iniciarCarregar(app) {
   async function abrirJson(texto, nome) {
     mostrarErro('');
     let d;
-    try { d = lerDialogo(texto); } catch (e) { mostrarErro(e instanceof ErroDados ? e.message : 'Não foi possível ler este ficheiro.'); return; }
+    try { d = lerDialogo(texto); } catch (e) { mostrarErro(e instanceof ErroDados ? e.message : 'Não foi possível ler este ficheiro. Experimenta abri-lo de novo.'); return; }
     const chave = `${nome}|${duracao(d).toFixed(2)}`;
     const guardado = await lerLocal(chave);
     app.abrir(d, nome);
@@ -41,7 +41,7 @@ export function iniciarCarregar(app) {
     for (const f of fs) {
       if (/\.json$/i.test(f.name) || f.type === 'application/json') await abrirJson(await f.text(), f.name);
       else if (/^(video|audio)\//.test(f.type) || /\.(mp4|mov|webm|m4v|mp3|wav|m4a)$/i.test(f.name)) await abrirVideo(f);
-      else mostrarErro(`"${f.name}" não é um vídeo nem um ficheiro de diálogo (.json).`);
+      else mostrarErro(`"${f.name}" não é um vídeo nem um ficheiro de diálogo. Escolhe um vídeo (.mp4, .mov, .webm) ou o .json da análise.`);
     }
   }
   $('f-json').addEventListener('change', e => { ficheiros([...e.target.files]); e.target.value = ''; });

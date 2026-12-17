@@ -31,7 +31,7 @@ app.motor = motor;
 // ---------- avisos entre módulos ----------
 app.ouvir = fn => app.ouvintes.add(fn);
 app.avisar = (tipo, dado) => { for (const fn of app.ouvintes) fn(tipo, dado); };
-app.mensagem = txt => { $('mensagem').textContent = txt || ''; };
+app.mensagem = txt => { txt = txt || ''; $('mensagem').textContent = txt.charAt(0).toUpperCase() + txt.slice(1) + (txt && !/[.!?]$/.test(txt) ? '.' : ''); };
 
 // ---------- o diálogo ----------
 function aplicar() {

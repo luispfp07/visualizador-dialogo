@@ -42,7 +42,7 @@ export function iniciarProva(app) {
       : duv.length ? 'As palavras e emoções de que a análise duvida estão circuladas a vermelho.' : 'A análise não deixou dúvidas nesta cena.';
     const frases = filtro === 'duvidas' ? d.frases.filter(f => porFrase.has(f.id)) : d.frases;
     ol.replaceChildren(...frases.map(f => linha(f, porFrase.get(f.id) || [])));
-    if (!frases.length) ol.append(el('li', { class: 'nota' }, 'Não há dúvidas por rever. '));
+    if (!frases.length) ol.append(el('li', { class: 'nota' }, 'Não há dúvidas por rever nesta cena.'));
     marcarAgora();
   }
 
@@ -90,7 +90,7 @@ export function iniciarProva(app) {
     const estado = !f.momento ? 0 : f.momento_tipo === 'calmo' ? 2 : 1;
     partes.push(el('button', { type: 'button', class: 'ficha', 'aria-pressed': String(estado > 0), title: 'Sem momento → momento forte (enche o ecrã) → momento calmo (pequeno e leve)',
       onclick: () => app.alterar(C.marcarMomento(d, f.id, [ 'forte', 'calmo', null ][estado]), ['momento forte', 'momento calmo', 'momento tirado'][estado]) },
-      icone('i-momento'), ['Momento: não', 'Momento forte', 'Momento calmo'][estado]));
+      icone('i-momento'), ['Sem momento', 'Momento forte', 'Momento calmo'][estado]));
     partes.push(el('button', { type: 'button', class: 'ficha', onclick: () => { app.irPara(Math.max(0, f.inicio - 0.3)); app.tocar(true); } }, icone('i-ouvir'), 'Ouvir'));
     if (idx > 0) partes.push(el('button', { type: 'button', class: 'ficha', title: 'Juntar esta frase à anterior', onclick: () => app.alterar(C.juntarComAnterior(d, f.id), `frase das ${seg(f.inicio)} s juntada à anterior`) }, icone('i-juntar'), 'Juntar à anterior'));
     return el('div', { class: 'edicao' }, ...partes);
