@@ -117,6 +117,12 @@ select.ficha{padding-right:var(--esp-2)}
 .icone.claro{color:var(--cor-camara-texto)}
 .icone.claro:hover{background:var(--cor-camara-fundo-controlo)}
 .icone.claro[aria-pressed="true"]{background:var(--cor-camara-selecao-fundo);color:var(--cor-camara-selecao-texto)}
+.interruptor{display:inline-flex;align-items:center;gap:var(--esp-2);min-height:var(--esp-alvo-min);padding:0 var(--esp-2);border:0;border-radius:var(--raio-controlo);background:none;color:var(--cor-camara-texto);cursor:pointer;font-size:var(--tipo-rotulo);font-weight:var(--peso-forte)}
+.interruptor:hover{background:var(--cor-camara-fundo-controlo)}
+.trilho{position:relative;width:34px;height:20px;border-radius:var(--raio-pilula);background:var(--cor-camara-borda);transition:background var(--mov-rapido) var(--mov-curva)}
+.botao-trilho{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--cor-camara-texto);transition:transform var(--mov-rapido) var(--mov-curva)}
+.interruptor[aria-checked="true"] .trilho{background:var(--cor-camara-selecao-fundo)}
+.interruptor[aria-checked="true"] .botao-trilho{transform:translateX(14px);background:var(--cor-camara-fundo)}
 .painel p{margin:0;color:var(--cor-camara-texto-secundario);font-size:var(--tipo-rotulo);max-width:60ch}
 
 .ambito{border-color:var(--cor-camara-borda)}

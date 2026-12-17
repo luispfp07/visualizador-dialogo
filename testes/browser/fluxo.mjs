@@ -34,9 +34,10 @@ await pg.waitForTimeout(1000);
 verificar('vídeo mais curto que o diálogo: tempo vai até ao fim do diálogo', await app(() => __app.duracao() > 200 && __app.video.wh && Math.abs(__app.ar - __app.video.wh[0] / __app.video.wh[1]) < 0.01),
   await app(() => `vídeo ${__app.video.wh}, ar ${__app.ar.toFixed(3)}, duração ${__app.duracao().toFixed(1)} s`));
 verificar('vídeo por trás do texto', await app(() => { const v = document.getElementById('video'), p = document.getElementById('palco'); return v.parentNode === p.parentNode && getComputedStyle(v).visibility === 'visible'; }));
-await pg.click('#esconder-video');
-verificar('botão esconde o vídeo', await app(() => getComputedStyle(document.getElementById('video')).visibility === 'hidden'));
-await pg.click('#esconder-video');
+await pg.click('#mostrar-video');
+verificar('interruptor Vídeo esconde o vídeo', await app(() => getComputedStyle(document.getElementById('video')).visibility === 'hidden'));
+await pg.click('#mostrar-video');
+verificar('interruptor Vídeo volta a mostrá-lo', await app(() => getComputedStyle(document.getElementById('video')).visibility === 'visible'));
 
 // --- Corrigir ---
 await pg.click('#continuar'); await pg.waitForTimeout(300);

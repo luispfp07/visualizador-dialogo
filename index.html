@@ -21,7 +21,6 @@
   <symbol id="i-juntar" viewBox="0 0 20 20"><path d="M10 16V6M6 9.5 10 5.5l4 4M4 3h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-apagar" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-momento" viewBox="0 0 20 20"><path d="M10 3.5l1.9 4.1 4.5.5-3.4 3 1 4.4L10 13.2l-4 2.3 1-4.4-3.4-3 4.5-.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
-  <symbol id="i-olho" viewBox="0 0 20 20"><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.3" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
   <symbol id="i-repor" viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5M4 3.5V7h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
@@ -116,7 +115,7 @@
       <button type="button" class="icone claro" id="tocar" aria-label="Tocar" title="Tocar ou pausar (espaço)"><svg><use href="#i-tocar"/></svg></button>
       <input type="range" id="tempo" min="0" max="1" step="0.01" value="0" aria-label="Tempo da cena">
       <span class="tempo" id="tempo-txt">0,0 s</span>
-      <button type="button" class="icone claro" id="esconder-video" aria-pressed="false" aria-label="Esconder o vídeo" title="Esconder o vídeo"><svg><use href="#i-olho"/></svg></button>
+      <button type="button" class="interruptor" id="mostrar-video" role="switch" aria-checked="true" title="Mostrar ou esconder o vídeo por trás do texto (V)"><span class="trilho" aria-hidden="true"><span class="botao-trilho"></span></span>Vídeo</button>
     </div>
 
     <div class="painel" id="painel-ajustar" hidden>

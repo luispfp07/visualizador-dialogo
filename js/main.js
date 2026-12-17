@@ -102,11 +102,9 @@ app.tocar = (sim = !app.aTocar) => {
 btTocar.addEventListener('click', () => app.tocar());
 tempo.addEventListener('input', () => app.irPara(+tempo.value));
 video.addEventListener('ended', () => app.tocar(false));
-$('esconder-video').addEventListener('click', e => {
-  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
-  e.currentTarget.setAttribute('aria-pressed', String(on)); caixa.classList.toggle('sem-video', on);
-  e.currentTarget.setAttribute('aria-label', on ? 'Mostrar o vídeo' : 'Esconder o vídeo');
-});
+const btVideo = $('mostrar-video');
+app.mostrarVideo = (sim = btVideo.getAttribute('aria-checked') !== 'true') => { btVideo.setAttribute('aria-checked', String(sim)); caixa.classList.toggle('sem-video', !sim); };
+btVideo.addEventListener('click', () => app.mostrarVideo());
 function mostrarTempo() { tempo.value = app.t; tempoTxt.textContent = app.t.toFixed(1).replace('.', ',') + ' s'; }
 
 let ultimo = null;
@@ -154,6 +152,7 @@ const aEscrever = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)
 addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !aEscrever(document.activeElement)) { e.preventDefault(); e.shiftKey ? refazer() : desfazer(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !aEscrever(document.activeElement)) { e.preventDefault(); refazer(); return; }
+  if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.metaKey && !aEscrever(document.activeElement)) { app.mostrarVideo(); return; }
   if (e.key === ' ' && app.dialogo && !aEscrever(document.activeElement) && !(document.activeElement && document.activeElement.tagName === 'BUTTON')) { e.preventDefault(); app.tocar(); }
 });
 
