@@ -82,6 +82,16 @@ export const cortarFrase = (d, id, i) => fazer(d, n => {
   herdarAjustes(n, f.id, [nova.id]);
 });
 
+// Mudar o início e o fim de uma frase: as palavras esticam ou encolhem na mesma proporção.
+export const ajustarTempo = (d, id, inicio, fim) => fazer(d, n => {
+  const [, f] = achar(n, id);
+  const a0 = f.palavras[0].inicio, b0 = f.palavras[f.palavras.length - 1].fim;
+  const a = Math.max(0, +inicio), b = Math.max(a + 0.1, +fim), k = (b - a) / Math.max(1e-6, b0 - a0);
+  for (const w of f.palavras) { w.inicio = r3(a + (w.inicio - a0) * k); w.fim = r3(a + (w.fim - a0) * k); }
+  // a ordem das frases segue o tempo
+  n.frases.sort((x, y) => x.palavras[0].inicio - y.palavras[0].inicio);
+});
+
 function herdarAjustes(n, de, para) {
   const af = n.ajustes && n.ajustes.frases;
   if (!af || !af[de]) return;

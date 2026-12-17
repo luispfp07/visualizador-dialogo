@@ -93,8 +93,32 @@ export function iniciarProva(app) {
       onclick: () => app.alterar(C.marcarMomento(d, f.id, [ 'forte', 'calmo', null ][estado]), ['momento forte', 'momento calmo', 'momento tirado'][estado]) },
       icone('i-momento'), ['Sem momento', 'Momento forte', 'Momento calmo'][estado]));
     partes.push(el('button', { type: 'button', class: 'ficha', onclick: () => { app.irPara(Math.max(0, f.inicio - 0.3)); app.tocar(true); } }, icone('i-ouvir'), 'Ouvir'));
+    partes.push(tempos(f));
     if (idx > 0) partes.push(el('button', { type: 'button', class: 'ficha', title: 'Juntar esta frase à anterior', onclick: () => app.alterar(C.juntarComAnterior(d, f.id), `frase das ${seg(f.inicio)} s juntada à anterior`) }, icone('i-juntar'), 'Juntar à anterior'));
     return el('div', { class: 'edicao' }, ...partes);
+  }
+
+  // início e fim da frase: ±0,05 s, escrever o valor, ou marcar no tempo atual da pré-visualização
+  function tempos(f) {
+    const d = app.dialogo;
+    const mudar = (ini, fim, msg) => app.alterar(C.ajustarTempo(d, f.id, ini, fim), msg);
+    const campo = (rotulo, qual) => {
+      const v = qual === 'inicio' ? f.inicio : f.fim;
+      const pôr = x => qual === 'inicio' ? mudar(x, f.fim, `início da frase: ${seg(x)} s`) : mudar(f.inicio, x, `fim da frase: ${seg(x)} s`);
+      const inp = el('input', { type: 'number', step: '0.05', min: '0', value: v.toFixed(2), 'aria-label': `${rotulo} da frase, em segundos`, onchange: e => pôr(+e.target.value) });
+      return el('span', { class: 'tempo-frase', role: 'group', 'aria-label': rotulo },
+        el('span', { class: 'rotulo' }, rotulo),
+        el('button', { type: 'button', class: 'ficha mini', 'aria-label': `${rotulo} 0,05 s mais cedo`, onclick: () => pôr(Math.max(0, v - 0.05)) }, '−'),
+        inp,
+        el('button', { type: 'button', class: 'ficha mini', 'aria-label': `${rotulo} 0,05 s mais tarde`, onclick: () => pôr(v + 0.05) }, '+'),
+        el('button', { type: 'button', class: 'ficha', title: 'Usar o tempo atual da pré-visualização', onclick: () => pôr(app.t) }, 'Aqui'));
+    };
+    const mover = dx => mudar(f.inicio + dx, f.fim + dx, `frase movida ${dx > 0 ? '+' : '−'}0,05 s`);
+    const mv = el('span', { class: 'tempo-frase', role: 'group', 'aria-label': 'Mover a frase inteira' },
+      el('span', { class: 'rotulo' }, 'Mover'),
+      el('button', { type: 'button', class: 'ficha mini', 'aria-label': 'Mover a frase 0,05 s mais cedo', onclick: () => mover(-0.05) }, '−'),
+      el('button', { type: 'button', class: 'ficha mini', 'aria-label': 'Mover a frase 0,05 s mais tarde', onclick: () => mover(0.05) }, '+'));
+    return el('span', { class: 'tempos' }, campo('Início', 'inicio'), campo('Fim', 'fim'), mv);
   }
 
   function barraPalavra(f, i) {

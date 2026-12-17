@@ -55,6 +55,11 @@ verificar('mudar a voz', await app(i => __app.dialogo.frases[i].voz === 'C', idx
 await pg.click(`${linha} .pal[data-i="2"]`); await pg.waitForTimeout(100);
 await pg.click(`${linha} .barra-palavra button:has-text("Nova frase")`); await pg.waitForTimeout(200);
 verificar('cortar a frase a partir de uma palavra', await app(i => __app.dialogo.frases[i + 1].palavras.map(w => w.texto).join(' ') === 'your mum!', idx));
+const ini0 = await app(i => __app.dialogo.frases[i].inicio, idx);
+await pg.click(`${linha} button[aria-label="Mover a frase 0,05 s mais tarde"]`); await pg.waitForTimeout(150);
+verificar('mover a frase 0,05 s', Math.abs(await app(i => __app.dialogo.frases[i].inicio, idx) - ini0 - 0.05) < 0.002);
+await pg.fill(`${linha} input[aria-label="Fim da frase, em segundos"]`, '68.5'); await pg.press(`${linha} input[aria-label="Fim da frase, em segundos"]`, 'Tab'); await pg.waitForTimeout(150);
+verificar('escrever o fim da frase', await app(i => __app.dialogo.frases[i].fim, idx) === 68.5);
 const n0 = await app(() => __app.dialogo.frases.length);
 await pg.click(`.frase[data-id="${await app(i => __app.dialogo.frases[i + 1].id, idx)}"]`); await pg.waitForTimeout(100);
 await pg.click('.frase.sel button:has-text("Juntar à anterior")'); await pg.waitForTimeout(200);

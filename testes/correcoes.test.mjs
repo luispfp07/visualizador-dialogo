@@ -68,3 +68,14 @@ test('dúvidas: da menor confiança para a maior', () => {
   for (let i = 1; i < ds.length; i++) assert.ok(ds[i].confianca >= ds[i - 1].confianca);
   console.log('dúvidas na Hereditary:', ds.length, ds.slice(0, 4).map(x => x.tipo + ' ' + x.confianca).join(', '));
 });
+
+test('ajustar o tempo de uma frase estica as palavras e mantém a ordem', () => {
+  const d = H(), f = d.frases[27];
+  const a = C.ajustarTempo(d, f.id, f.inicio + 0.5, f.fim + 1.5);
+  const g = a.frases.find(x => x.id === f.id), ws = g.palavras;
+  assert.equal(g.inicio, +(f.inicio + 0.5).toFixed(3)); assert.equal(g.fim, +(f.fim + 1.5).toFixed(3));
+  for (let i = 1; i < ws.length; i++) assert.ok(ws[i].inicio >= ws[i - 1].inicio);
+  const mover = C.ajustarTempo(d, f.id, 1, 1.5);
+  assert.equal(mover.frases[0].id, f.id, 'passa para o início da lista');
+  assert.equal(C.ajustarTempo(d, f.id, 5, 4).frases.find(x => x.id === f.id).fim, 5.1, 'fim nunca antes do início');
+});
