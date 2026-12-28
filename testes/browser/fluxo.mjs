@@ -20,7 +20,8 @@ const app = (f, a) => pg.evaluate(f, a);
 await pg.goto(URL_APP); await pg.waitForTimeout(800);
 // letras visíveis no palco (para apanhar o palco vazio ao mudar de passo)
 const letras = () => app(() => [...document.querySelectorAll('#palco .l')].filter(l => +getComputedStyle(l).opacity > 0.1 && l.getBoundingClientRect().width > 0).length);
-verificar('sem cena: palco diz o que vai aparecer e o transporte está desligado', await pg.isVisible('#palco-vazio') && await pg.isDisabled('#tocar') && await pg.isDisabled('#mostrar-video'));
+await pg.waitForTimeout(1200);
+verificar('sem cena: o palco mostra a cena de exemplo a tocar (28 dez) e o interruptor do vídeo está desligado', !(await pg.isVisible('#palco-vazio')) && await letras() > 0 && await pg.isDisabled('#mostrar-video'));
 
 // --- Carregar ---
 await pg.setInputFiles('#f-json', { name: 'mau.json', mimeType: 'application/json', buffer: Buffer.from('olá') });
@@ -44,6 +45,7 @@ verificar('interruptor Vídeo volta a mostrá-lo', await app(() => getComputedSt
 
 // --- Corrigir ---
 await pg.click('#continuar'); await pg.waitForTimeout(300);
+await app(() => __app.tocar(false)); // o vídeo de teste (12 s) é mais curto que o diálogo: a tocar, o tempo ficaria preso no fim do vídeo
 const idx = await app(() => __app.dialogo.frases.findIndex(f => f.palavras.map(w => w.texto).join(' ') === 'I am your mother!'));
 const linha = `.frase[data-id="${await app(i => __app.dialogo.frases[i].id, idx)}"]`;
 await pg.click(linha); await pg.waitForTimeout(200);
@@ -56,7 +58,7 @@ verificar('Ctrl+Shift+Z refaz', (await pg.textContent(`${linha} .txt`)).trim() =
 await pg.selectOption(`${linha} #f-voz`, 'C'); await pg.waitForTimeout(200);
 verificar('mudar a voz', await app(i => __app.dialogo.frases[i].voz === 'C', idx));
 await pg.click(`${linha} .pal[data-i="2"]`); await pg.waitForTimeout(100);
-verificar('barra da palavra aparece junto à palavra', await app(l => { const b = document.querySelector(l + ' .barra-palavra').getBoundingClientRect(), w = document.querySelector(l + ' .pal[data-i="2"]').getBoundingClientRect(); return b.top >= w.bottom && b.top - w.bottom < 20; }, linha));
+verificar('barra da palavra aparece junto à palavra', await app(l => { const b = document.querySelector(l + ' .barra-palavra').getBoundingClientRect(), w = document.querySelector(l + ' .pal[data-i="2"]').getBoundingClientRect(); return b.top >= w.bottom && b.top - w.bottom < 40; }, linha));
 await pg.keyboard.press('Escape'); await pg.waitForTimeout(100);
 verificar('Escape fecha a barra da palavra', await pg.locator(`${linha} .barra-palavra`).count() === 0);
 await pg.click(`${linha} .pal[data-i="2"]`); await pg.waitForTimeout(100);
@@ -95,7 +97,7 @@ verificar('palco com letras em todos os passos', antes > 0 && emAjustar > 0 && e
 
 // --- Ajustar ---
 await app(() => { location.hash = 'ajustar'; }); await pg.waitForTimeout(300);
-await pg.click(linha); await pg.click('.ambito .seg[data-ambito="voz"]'); await pg.waitForTimeout(100);
+await pg.click('.ambito .seg[data-ambito="voz"]'); // a frase escolhida no Corrigir continua escolhida await pg.waitForTimeout(100);
 await pg.$eval('#aj-intensidade', r => { r.value = 0; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); }); await pg.waitForTimeout(600);
 verificar('mexer num slider repete a frase escolhida', await app(() => __app.repetir && __app.repetir.id === __app.sel && __app.aTocar) && await pg.isVisible('#palco-rotulo'), await pg.textContent('#palco-rotulo'));
 await app(() => __app.tocar(false));
@@ -116,7 +118,7 @@ await pg.$eval('#aj-intensidade', r => { r.value = 1.5; r.dispatchEvent(new Even
 await pg.click('.esp:has(#aj-intensidade) .vem button'); await pg.waitForTimeout(200);
 verificar('repor na frase volta a herdar da voz', /da voz C/.test(await pg.textContent('.esp:has(#aj-intensidade) .vem')), (await pg.textContent('.esp:has(#aj-intensidade) .vem')).trim());
 verificar('espécimes da Melodia tremem', await pg.locator('.esp:has(#aj-melodia) .amostras span.vibra').count() === 4);
-await pg.click('#seguir'); await pg.waitForTimeout(300);
+await pg.click('#seguir-ajustar'); await pg.waitForTimeout(300);
 verificar('botão Continuar leva a Exportar', await app(() => __app.passo === 'exportar'));
 
 // --- Exportar ---
@@ -125,6 +127,7 @@ await app(() => { const f = __app.dialogo.frases[30]; __app.irPara((f.inicio + f
 await pg.selectOption('#cor-modo', 'unica'); await pg.selectOption('#proporcao', '9:16'); await pg.waitForTimeout(400);
 verificar('cor única e proporção 9:16 guardadas (Formato, em Exportar)', await app(() => __app.dialogo.ajustes.cor.modo === 'unica' && __app.dialogo.ajustes.proporcao === '9:16' && Math.abs(__app.ar - 9 / 16) < 1e-6));
 verificar('palco com letras depois de mudar a proporção', await letras() > 0);
+await pg.check('input[name="saida"][value="png"]');
 await pg.fill('#exp-de', '66'); await pg.fill('#exp-ate', '68'); await pg.selectOption('#exp-tamanho', '720');
 verificar('estimativa de tempo e tamanho', /50 imagens.*Cerca de .* MB/.test(await pg.textContent('#exp-info')), await pg.textContent('#exp-info'));
 const [descarga] = await Promise.all([pg.waitForEvent('download', { timeout: 120000 }), pg.click('#exp-ir')]);

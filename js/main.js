@@ -191,7 +191,7 @@ const videoServe = () => app.temVideo() && app.t < (video.duration || 0) - 0.03;
 app.tocarTroco = (a, b) => { app.repetir = null; app.irPara(Math.max(0, a), true); app.parar = null; app.tocar(true); app.parar = b; };
 btTocar.addEventListener('click', () => { app.parar = null; app.tocar(); });
 tempo.addEventListener('input', () => app.irPara(+tempo.value));
-video.addEventListener('ended', () => { if (app.t < app.duracao() - 0.1) { app.t = video.duration; ultimo = null; } else app.tocar(false); });
+video.addEventListener('ended', () => { if (!app.aTocar) return; /* 28 dez: saltar para além do fim de um vídeo mais curto também dispara 'ended' e puxava o tempo para trás */ if (app.t < app.duracao() - 0.1) { app.t = video.duration; ultimo = null; } else app.tocar(false); });
 const VELOCIDADES = [1, 0.75, 0.5, 1.5];
 $('velocidade').addEventListener('click', () => {
   app.velocidade = VELOCIDADES[(VELOCIDADES.indexOf(app.velocidade) + 1) % VELOCIDADES.length]; video.playbackRate = app.velocidade;

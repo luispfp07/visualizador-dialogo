@@ -10,7 +10,8 @@ Plano: ../plano/2026-12-17-plano-app.md · Sistema: ../sistema/tokens.css
 - Servidor: `http-server -p 8765 -c-1` na raiz de project-files.
 - Lógica: `node --test testes/*.test.mjs`
 - Browser (Playwright em /opt/node22; pngjs+pixelmatch em /tmp/pngtools):
-  `node testes/browser/paridade.mjs` (motor = v40 ao píxel), `node testes/browser/ajustes-motor.mjs`, `node testes/browser/fluxo.mjs` (23 verificações).
+  `node testes/browser/paridade.mjs` (regressão do motor contra testes/browser/referencia/motor_*.png; `--referencia` volta a gravá-las, `--v40` compara com a v40), `node testes/browser/ajustes-motor.mjs`, `node testes/browser/fluxo.mjs` (39 verificações).
+- testes/browser/media/ e referencia/ ficam fora do repositório público (excerto e imagens da Hereditary).
 - Motor: gerado por `python3 ferramentas/extrair_motor.py` a partir de vozes_v40.html. Não editar js/motor/motor.js à mão.
 - Publicar: `python3 ferramentas/publicar_artefacto.py` → dist/ → publish_files (capacidades: downloads, ui).
 
@@ -33,4 +34,12 @@ transformers.js (Apache-2.0), onnxruntime-web (MIT), Pyodide e numpy (MPL-2.0 / 
 ## Versão de 28 dez à noite (melhorada pelo Luís fora desta cópia)
 Novo: exportar .mov ProRes 4444 com alfa (js/exportar/prores.js, codificador em JS) e .mp4 com som; tinta clara/escura; legendas .srt/.vtt como entrada; linha do tempo; cena de exemplo própria (exemplos/pasteis.dialogo.json); motor com receitas de emoção mais fortes, hierarquia por força e linhas que não se tocam (já não é a v40).
 Juntado aqui: a língua é detetada sozinha por defeito (Whisper, só entre pt/en/es/fr; fica em origem.idioma_detetado).
-Testes: `node --test` passa; testes/browser/fluxo.mjs e paridade.mjs foram escritos para a interface e o motor anteriores e precisam de ser refeitos (o motor deixou de ser igual à v40 de propósito).
+Testes refeitos para a interface e o motor novos: node --test 37/37, fluxo 39/39, paridade 26/26.
+
+## Afinação da análise (28 dez, noite)
+- Tempos das palavras: o Whisper (transformers.js) dá o início ~0,12 s e o fim ~0,15 s atrasados. `acertarTempos` (modelos.js) recua-os e apara-os ao envelope de energia. Hereditary: início mediana 0,04 s, p90 0,15 s (era 0,11/0,26).
+- Fala baixa: além dos segmentos do pyannote, `falaBaixa` junta zonas de energia (≥ p95 − 25 dB) e cada zona é normalizada a −20 dBFS antes do Whisper. Filtro contra frases inventadas em zonas curtas (> 8 palavras/s ou "thank you"/"obrigado"...). Recuperou "Fine.", "say", "All right", "She didn't want to go to the party".
+- Sussurro (dialogo_voz.py, também no caderno): uma voz com menos de 10 palavras compara-se com a mediana da cena inteira.
+- Vogal prolongada DESLIGADA na análise do browser (VOGAL_PROLONGADA em pipeline.js): sem alinhador fonético os tempos do Whisper não chegam (3 certas em 25). Marca-se à mão no Corrigir. Para ligar: alinhador wav2vec2 (+100–400 MB, ~+30% de tempo).
+- Corrigido: saltar para além do fim de um vídeo mais curto que o diálogo puxava o tempo para o fim do vídeo.
+- Resultado Hereditary (Node, contra o .json corrigido): texto 94,7% (WER 5,3%), quem fala 91%, emoção 37/65, intensidade r = 0,88.

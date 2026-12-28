@@ -1,5 +1,7 @@
-// Paridade do motor extraído com a demo v40: mesma cena, mesmos tempos, diferença de 0 píxeis.
-// Uso: node testes/browser/paridade.mjs [--referencia]   (servidor: http-server na raiz de project-files, porta 8765)
+// Regressão do motor: mesma cena, mesmos tempos, diferença de 0 píxeis contra as imagens de referência.
+// Até 28 dez a referência era a demo v40; o motor mudou de propósito nesse dia (receitas de emoção, hierarquia,
+// linhas que não se tocam) e a referência passou a ser o próprio motor de 28 dez (motor_*.png).
+// Uso: node testes/browser/paridade.mjs [--referencia]   (--referencia volta a tirar as imagens do motor atual)   (servidor: http-server na raiz de project-files, porta 8765)
 import { createRequire } from 'node:module';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -30,7 +32,8 @@ async function referencia() {
   await pg.close();
 }
 
-async function novo(fontes) {
+async function referenciaMotor() { await novo('originais', true); }
+async function novo(fontes, gravar = false) {
   const pg = await ctx.newPage();
   const erros = []; pg.on('pageerror', e => erros.push(e.message));
   await pg.goto(BASE + `/app/codigo/testes/browser/pagina-motor.html?fontes=${fontes}`);
@@ -39,9 +42,10 @@ async function novo(fontes) {
   const res = [];
   for (const t of TEMPOS) {
     await pg.evaluate(ts => { for (const x of ts) window.motor.render(x); }, passos(t));
-    const f = `/tmp/motor_${fontes}_${t}.png`;
+    const f = gravar ? DIR + `motor_${t}.png` : `/tmp/motor_${fontes}_${t}.png`;
     await pg.locator('#palco').screenshot({ path: f });
-    const a = PNG.sync.read(readFileSync(DIR + `v40_${t}.png`)), b = PNG.sync.read(readFileSync(f));
+    if (gravar) continue;
+    const a = PNG.sync.read(readFileSync(DIR + `motor_${t}.png`)), b = PNG.sync.read(readFileSync(f));
     if (a.width !== b.width || a.height !== b.height) { res.push([t, `tamanho ${b.width}×${b.height} ≠ ${a.width}×${a.height}`]); continue; }
     const d = new PNG({ width: a.width, height: a.height });
     const n = pixelmatch(a.data, b.data, d.data, a.width, a.height, { threshold: 0 });
@@ -52,7 +56,8 @@ async function novo(fontes) {
   return res;
 }
 
-if (process.argv.includes('--referencia') || !existsSync(DIR + `v40_${TEMPOS[0]}.png`)) await referencia();
+if (process.argv.includes('--v40')) await referencia(); // imagens da v40, só para comparar à mão
+if (process.argv.includes('--referencia') || !existsSync(DIR + `motor_${TEMPOS[0]}.png`)) await referenciaMotor();
 let falhou = false;
 for (const fontes of ['originais', 'reduzidas']) {
   const r = await novo(fontes);

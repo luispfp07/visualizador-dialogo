@@ -17,7 +17,7 @@ export async function trocosDeFala(tf, audio, aoProgresso = () => {}, cancelado 
   const segM = await tf.AutoModelForAudioFrameClassification.from_pretrained(MODELOS.segmentacao.repo, { dtype: MODELOS.segmentacao.dtype });
   const embP = await tf.AutoProcessor.from_pretrained(MODELOS.vozes.repo);
   const embM = await tf.AutoModel.from_pretrained(MODELOS.vozes.repo, { dtype: MODELOS.vozes.dtype });
-  const JAN = 10 * SR, segs = [];
+  const JAN = 10 * SR, segs = [], todos = [];
   for (let s = 0; s < audio.length; s += JAN) {
     if (cancelado()) throw new DOMException('cancelado', 'AbortError');
     const bocado = audio.slice(s, Math.min(audio.length, s + JAN)); if (bocado.length < SR) break;
@@ -25,6 +25,9 @@ export async function trocosDeFala(tf, audio, aoProgresso = () => {}, cancelado 
     for (const r of segP.post_process_speaker_diarization(logits, bocado.length)[0]) {
       if (r.id === 0) continue; // 0 = sem fala
       const a = s / SR + r.start, b = s / SR + r.end;
+      // os troços curtos (e os que a janela de 10 s corta ao meio) também são fala: guardam-se para o Whisper,
+      // mas só os de 0,4 s ou mais têm impressão digital da voz
+      todos.push([a, b]);
       if (b - a >= 0.4) segs.push({ a, b });
     }
     aoProgresso(0.6 * Math.min(1, (s + JAN) / audio.length));
@@ -37,18 +40,39 @@ export async function trocosDeFala(tf, audio, aoProgresso = () => {}, cancelado 
     aoProgresso(0.6 + 0.4 * (i + 1) / segs.length);
   }
   await Promise.all([segM.dispose?.(), embM.dispose?.()]);
+  segs.fala = todos;
   return segs;
 }
 
+/** Fala dita muito baixo ou sussurrada, que o pyannote não marca (sussurro não tem voz): partes de pelo menos 0,25 s
+ * em que a voz isolada fica a menos de 25 dB do volume alto da cena (percentil 95). Buracos de até 0,3 s juntam-se. */
+export function falaBaixa(audio) {
+  const H = SR / 100, n = Math.floor(audio.length / H), db = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let e = 0; for (let k = i * H; k < (i + 1) * H; k++) e += audio[k] * audio[k]; db[i] = 10 * Math.log10(e / H + 1e-10); }
+  const p95 = Float32Array.from(db).sort()[Math.floor(0.95 * (n - 1))], lim = p95 - 25, R = [];
+  let a = -1, ult = -100;
+  for (let i = 0; i <= n; i++) {
+    const on = i < n && db[i] >= lim;
+    if (on) { if (a < 0 || i - ult > 30) { if (a >= 0 && ult - a >= 25) R.push([a / 100, (ult + 1) / 100]); a = i; } ult = i; }
+  }
+  if (a >= 0 && ult - a >= 25) R.push([a / 100, (ult + 1) / 100]);
+  return R;
+}
+
 /** Regiões de fala para o Whisper: troços colados juntam-se (até 28 s). Sem isto o Whisper inventa texto nos silêncios. */
-export function regioesDeFala(segs) {
-  const S = segs.map(s => [s.a, s.b]).sort((x, y) => x[0] - y[0]), R = [];
+export function regioesDeFala(segs, extra = []) {
+  const S = [...(segs.fala || segs.map(s => [s.a, s.b])), ...extra].sort((x, y) => x[0] - y[0]), R = [];
   for (const [a, b] of S) {
     const u = R[R.length - 1];
-    if (u && a - u[1] < 0.6 && b - u[0] < 28) u[1] = Math.max(u[1], b); else R.push([a, b]);
+    if (u && b <= u[1]) continue; // já coberto
+    if (u && a - u[1] < 0.6 && b - u[0] < 28) u[1] = Math.max(u[1], b);
+    else R.push([u ? Math.max(a, u[1]) : a, b]); // nunca duas regiões sobre o mesmo som (o Whisper escrevia as palavras duas vezes)
   }
   return R;
 }
+
+// frases que o Whisper escreve em silêncios ou ruídos curtos
+const INVENTADAS = /^(thank you|thanks for watching|thank you for watching|bye|you|obrigad[oa]|legendas pela comunidade.*|gracias|merci)[.!]*$/i;
 
 export const LINGUAS = { pt: 'portuguese', en: 'english', es: 'spanish', fr: 'french' };
 
@@ -84,7 +108,14 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
     if (cancelado()) throw new DOMException('cancelado', 'AbortError');
     const [a, b] = regioes[k], s0 = Math.max(0, a - 0.2);
     const x = audio.slice(Math.floor(s0 * SR), Math.ceil((b + 0.2) * SR));
+    // o Whisper ouve pior o que é dito baixo: cada região sobe (até 30 dB) para o pico de 10 ms ficar a −20 dBFS
+    let pico = 0; for (let i = 0; i + 160 <= x.length; i += 160) { let e = 0; for (let k = i; k < i + 160; k++) e += x[k] * x[k]; pico = Math.max(pico, e / 160); }
+    const ganho = pico > 0 ? Math.min(31.6, Math.max(0.5, 0.1 / Math.sqrt(pico))) : 1;
+    if (ganho !== 1) for (let i = 0; i < x.length; i++) x[i] *= ganho;
     const r = await asr(x, { language: lingua, task: 'transcribe', return_timestamps: 'word', chunk_length_s: 30 });
+    // numa região muito curta o Whisper às vezes inventa ("Thank you.", "Obrigado."): mais palavras do que cabem no tempo, deita-se fora
+    const ditas = (r.chunks || []).filter(c => (c.text || '').trim());
+    if (b - a < 1.2 && (ditas.length > 1 + 8 * (b - a) || INVENTADAS.test((r.text || '').trim()))) { aoProgresso((k + 1) / regioes.length); continue; }
     for (const c of r.chunks || []) {
       const t = (c.text || '').trim(); if (!t) continue;
       const i = c.timestamp[0] + s0, f = (c.timestamp[1] ?? c.timestamp[0]) + s0;
@@ -97,6 +128,29 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
   }
   await asr.dispose?.();
   return { palavras, idioma, prob };
+}
+
+/** Acerta os tempos das palavras. O Whisper do transformers.js marca-as em média 0,12 s (início) e 0,15 s (fim)
+ * depois do que se ouve, e estica-as até à palavra seguinte. Recua esse atraso e corta o início e o fim de cada palavra
+ * onde o som da voz isolada fica 20 dB abaixo do pico da palavra (e 30 dB abaixo do volume alto da cena).
+ * Na Hereditary, contra o caderno: início mediana 0,11 → 0,04 s, fim 0,16 → 0,06 s (p90 0,44 → 0,22 s). */
+export const ATRASO = { inicio: 0.12, fim: 0.15, rel_db: 20, piso_db: 30 };
+export function acertarTempos(palavras, audio) {
+  const H = SR / 100, n = Math.floor(audio.length / H), db = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let e = 0; for (let k = i * H; k < (i + 1) * H; k++) e += audio[k] * audio[k]; db[i] = 10 * Math.log10(e / H + 1e-10); }
+  const ord = Float32Array.from(db).sort(), p95 = ord[Math.floor(0.95 * (n - 1))] ?? -20;
+  return palavras.map(w => {
+    let s = Math.max(0, w.start - ATRASO.inicio), e = Math.max(s + 0.05, w.end - ATRASO.fim);
+    const a = Math.floor(s * 100), b = Math.min(n, Math.floor(e * 100) + 1);
+    if (b - a > 3) {
+      let pico = -Infinity; for (let i = a; i < b; i++) pico = Math.max(pico, db[i]);
+      const lim = Math.max(pico - ATRASO.rel_db, p95 - ATRASO.piso_db);
+      let i0 = a; while (i0 < b && db[i0] < lim) i0++;
+      let i1 = b - 1; while (i1 > i0 && db[i1] < lim) i1--;
+      if (i0 < b) { s = Math.max(s, i0 / 100); e = Math.min(e, (i1 + 1) / 100); }
+    }
+    return { ...w, start: +s.toFixed(3), end: +Math.max(e, s + 0.05).toFixed(3) };
+  });
 }
 
 /** Emoção do som (emotion2vec+ large), com a mesma janela do caderno: pelo menos 1 s à volta da frase. */

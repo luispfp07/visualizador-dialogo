@@ -27,7 +27,7 @@ let ult = '';
 const IM = saida + '.intermedios';
 const intermedios = {};
 if (fs.existsSync(IM + '.json')) { Object.assign(intermedios, JSON.parse(fs.readFileSync(IM + '.json', 'utf8'))); const b = fs.readFileSync(IM + '.f32'); intermedios.voz16 = new Float32Array(b.buffer, b.byteOffset, b.length / 4); }
-const guardarIM = () => { if (intermedios.voz16) fs.writeFileSync(IM + '.f32', Buffer.from(intermedios.voz16.buffer, intermedios.voz16.byteOffset, intermedios.voz16.byteLength)); fs.writeFileSync(IM + '.json', JSON.stringify({ segs: intermedios.segs, words: intermedios.words })); };
+const guardarIM = () => { if (intermedios.voz16) fs.writeFileSync(IM + '.f32', Buffer.from(intermedios.voz16.buffer, intermedios.voz16.byteOffset, intermedios.voz16.byteLength)); fs.writeFileSync(IM + '.json', JSON.stringify({ segs: intermedios.segs, fala: intermedios.fala, words: intermedios.words, idioma: intermedios.idioma })); };
 process.on('exit', guardarIM);
 const d = await analisar({ tf, ort, py, sessao, audio: { l, r }, vozes: +vozes, idioma, nome: video.split('/').pop(), intermedios,
   aoProgresso: p => { const s = `${p.etapa} ${Math.round(p.fracao * 100)}%`; if (s !== ult) { ult = s; console.log(new Date().toISOString().slice(11, 19), s); } } });

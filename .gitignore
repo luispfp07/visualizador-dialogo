@@ -1,3 +1,5 @@
 dist/
 __pycache__/
 exemplos/hereditary.dialogo.json
+testes/browser/media/
+testes/browser/referencia/

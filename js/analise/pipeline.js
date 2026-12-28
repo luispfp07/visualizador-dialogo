@@ -3,8 +3,9 @@
 // para correr igual no trabalhador do browser e nos testes em Node.
 import { separarVoz, DEMUCS } from './demucs.js';
 import { reamostrar, paraMono } from './reamostrar.js';
-import { trocosDeFala, regioesDeFala, transcrever, emocaoDoSom, emocaoDoTexto, SR, MODELOS } from './modelos.js';
+import { trocosDeFala, regioesDeFala, falaBaixa, transcrever, acertarTempos, emocaoDoSom, emocaoDoTexto, SR, MODELOS } from './modelos.js';
 
+export const VOGAL_PROLONGADA = false;
 const NOME_LINGUA = { pt: 'português', en: 'inglês', es: 'espanhol', fr: 'francês' };
 
 // etapas e o peso de cada uma na barra (tempo medido num portátil de 4 núcleos, sem placa gráfica)
@@ -51,11 +52,12 @@ export async function analisar({ tf, ort, py, sessao, audio, vozes = 2, idioma =
   // 2. quem fala
   const { trocos, mapa, infoVozes, regioes } = await etapa('vozes', async p => {
     const segs = intermedios.segs || await trocosDeFala(tf, voz16, p, cancelado);
-    intermedios.segs = segs;
+    if (intermedios.fala) segs.fala = intermedios.fala;
+    intermedios.segs = segs; intermedios.fala = segs.fala;
     if (!segs.length) throw new Error('Não encontrei fala neste vídeo.');
     paraPy(py, 'segs_js', segs.map(s => [s.a, s.b])); paraPy(py, 'E_js', segs.map(s => s.e));
     const res = pyJson(py, `r = aw.separar_vozes(json.loads(segs_js), json.loads(E_js), ${Math.max(1, vozes | 0)})\njson.dumps([[list(t) for t in r[0]], r[1], r[2]])`);
-    return { trocos: res[0], mapa: res[1], infoVozes: res[2], regioes: regioesDeFala(segs) };
+    return { trocos: res[0], mapa: res[1], infoVozes: res[2], regioes: regioesDeFala(segs, falaBaixa(voz16)) };
   });
 
   // 3. transcrever
@@ -63,7 +65,7 @@ export async function analisar({ tf, ort, py, sessao, audio, vozes = 2, idioma =
     const tr = await etapa('transcrever', p => transcrever(tf, voz16, regioes, idioma, p, cancelado));
     intermedios.words = tr.palavras; intermedios.idioma = tr.idioma; intermedios.probIdioma = tr.prob;
   } else await etapa('transcrever', async () => {});
-  const words = intermedios.words;
+  const words = acertarTempos(intermedios.words, voz16);
   if (intermedios.idioma) idioma = intermedios.idioma;
   if (intermedios.probIdioma) aoAviso(`Língua detetada: ${NOME_LINGUA[idioma]} (${Math.round(100 * intermedios.probIdioma[idioma])}% de certeza). Se não for, escolhe a língua e analisa de novo.`);
   if (!words.length) throw new Error('Não encontrei palavras neste vídeo.');
@@ -103,6 +105,10 @@ WS, INFO_P = aw.palavras(json.loads(words_js), [tuple(t) for t in json.loads(tro
     const json = py.runPython(`D = aw.construir(WS, C, "${idioma}", json.loads(emo_js), json.loads(txt_js), json.loads(origem_js), json.loads(tempos_js))
 D["origem"]["separacao_vozes"].update(INFO_P)
 json.dumps(D, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o))`);
-    return JSON.parse(json);
+    const D = JSON.parse(json);
+    // vogal prolongada: com os tempos de palavra do Whisper do browser acertava 3 em 25 na Hereditary
+    // (precisa de um alinhador, como o WhisperX do caderno). Até lá, não se marca; corrige-se à mão.
+    if (!VOGAL_PROLONGADA) { D.frases.forEach(f => f.palavras.forEach(w => { w.prolongar = -1; })); D.origem.vogal_prolongada = 'desligada (sem alinhador no browser)'; }
+    return D;
   });
 }

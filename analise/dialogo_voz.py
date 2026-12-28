@@ -810,6 +810,12 @@ def propor_sussurros(dados, af=None, refazer=False):
             if v is not None:
                 vols.setdefault(f["voz"], []).append(v)
     med = {k: float(np.median(v)) for k, v in vols.items()}
+    # 28 dez: uma voz com poucas palavras (muitas vezes uma frase atribuída à voz errada) não tem volume habitual fiável:
+    # compara-se com o volume habitual da cena inteira
+    todas = [x for v in vols.values() for x in v]
+    for k, v in vols.items():
+        if len(v) < 10 and todas:
+            med[k] = float(np.median(todas))
     for f in dados["frases"]:
         if "sussurro" in f and not refazer:
             continue
