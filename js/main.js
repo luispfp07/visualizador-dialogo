@@ -1,7 +1,7 @@
 // Visualizador de Diálogo · estado da app e ligação entre os passos.
 import { criarMotor } from './motor/motor.js';
 import { resolver } from './ajustes.js';
-import { lerDialogo, duracao } from './dados.js';
+import { lerDialogo, duracao, normalizar } from './dados.js';
 import { criarHistorico, guardarLocal } from './historico.js';
 import { CAPACIDADES } from './capacidades.js';
 import { iniciarCarregar } from './passos/carregar.js';
@@ -79,6 +79,7 @@ function aplicar() {
 app.abrir = (d, nome, opcoes = {}) => {
   if (app.ocupado) { depois.push(() => app.abrir(d, nome, opcoes)); return; }
   guardarJa(); // a última correção da cena anterior
+  normalizar(d); // 28 dez: a análise do browser e as sessões dela vinham sem id nas frases; apagar e corrigir iam todos parar à 1.ª frase
   app.dialogo = d; app.nomeJson = nome; app.chave = opcoes.chave || `${nome}|${duracao(d).toFixed(2)}`;
   app.hist = criarHistorico(d); app.sel = null; app.t = opcoes.t || 0;
   $('app').classList.remove('em-montra'); app.tocar(false); app.repetir = null;

@@ -6,6 +6,7 @@ import { reamostrar, paraMono } from './reamostrar.js';
 import { trocosDeFala, regioesDeFala, falaBaixa, transcrever, acertarTempos, emocaoDoSom, emocaoDoTexto, SR, MODELOS } from './modelos.js';
 
 import { alinharPalavras, ALINHADORES } from './alinhar.js';
+import { normalizar } from '../dados.js';
 
 // vogal prolongada: só com o alinhador (wav2vec2, como o WhisperX do caderno); sem ele os tempos do Whisper não chegam
 export const VOGAL_PROLONGADA = true;
@@ -115,7 +116,7 @@ WS, INFO_P = aw.palavras(json.loads(words_js), [tuple(t) for t in json.loads(tro
     const json = py.runPython(`D = aw.construir(WS, C, "${idioma}", json.loads(emo_js), json.loads(txt_js), json.loads(origem_js), json.loads(tempos_js))
 D["origem"]["separacao_vozes"].update(INFO_P)
 json.dumps(D, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o))`);
-    const D = JSON.parse(json);
+    const D = normalizar(JSON.parse(json)); // cada frase com o seu id (as correções da app procuram as frases por id)
     // sem alinhador (língua sem modelo ou desligado), a vogal prolongada não se marca; corrige-se à mão
     if (!alinhador) { D.frases.forEach(f => f.palavras.forEach(w => { w.prolongar = -1; })); D.origem.vogal_prolongada = 'desligada (sem alinhador para esta língua)'; }
     return D;
