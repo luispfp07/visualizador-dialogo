@@ -50,10 +50,35 @@ export function regioesDeFala(segs) {
   return R;
 }
 
-/** Transcrição com tempos por palavra (Whisper small), região a região. idioma: 'en' | 'pt'. */
+export const LINGUAS = { pt: 'portuguese', en: 'english', es: 'spanish', fr: 'french' };
+
+/** Que língua se fala: o Whisper vê até 30 s de fala e diz qual dos seus marcadores de língua é o mais provável,
+ * só entre as línguas que a app conhece. Sem isto, com a língua errada, o Whisper traduz em vez de transcrever. */
+export async function detetarIdioma(tf, asr, audio, regioes) {
+  const partes = []; let n = 0;
+  for (const [a, b] of regioes) {
+    const x = audio.subarray(Math.floor(a * SR), Math.ceil(b * SR));
+    partes.push(x.subarray(0, Math.min(x.length, 30 * SR - n))); n += partes.at(-1).length;
+    if (n >= 30 * SR) break;
+  }
+  const x = new Float32Array(n); let o = 0; for (const q of partes) { x.set(q, o); o += q.length; }
+  const { input_features } = await asr.processor(x);
+  const id = t => asr.tokenizer.convert_tokens_to_ids(t);
+  const sot = new tf.Tensor('int64', [BigInt(id('<|startoftranscript|>'))], [1, 1]);
+  const { logits } = await asr.model({ input_features, decoder_input_ids: sot });
+  const lg = Object.keys(LINGUAS).map(c => [c, logits.data[id(`<|${c}|>`)]]);
+  const m = Math.max(...lg.map(v => v[1])), soma = lg.reduce((s, v) => s + Math.exp(v[1] - m), 0);
+  const prob = Object.fromEntries(lg.map(([c, v]) => [c, Math.round(1000 * Math.exp(v - m) / soma) / 1000]));
+  return { idioma: lg.find(v => v[1] === m)[0], prob };
+}
+
+/** Transcrição com tempos por palavra (Whisper small), região a região. idioma: 'auto' | 'en' | 'pt' | 'es' | 'fr'.
+ * Devolve { palavras, idioma, prob } (prob só quando o idioma foi detetado). */
 export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () => {}, cancelado = () => false, opcoes = {}) {
   const asr = await tf.pipeline('automatic-speech-recognition', MODELOS.whisper.repo, { dtype: MODELOS.whisper.dtype, ...opcoes });
-  const lingua = { en: 'english', pt: 'portuguese' }[idioma] || 'english';
+  let prob = null;
+  if (!LINGUAS[idioma]) ({ idioma, prob } = await detetarIdioma(tf, asr, audio, regioes));
+  const lingua = LINGUAS[idioma];
   const palavras = [];
   for (let k = 0; k < regioes.length; k++) {
     if (cancelado()) throw new DOMException('cancelado', 'AbortError');
@@ -63,12 +88,15 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
     for (const c of r.chunks || []) {
       const t = (c.text || '').trim(); if (!t) continue;
       const i = c.timestamp[0] + s0, f = (c.timestamp[1] ?? c.timestamp[0]) + s0;
+      // o Whisper separa "preocupar" de "-te": em português é uma palavra só
+      const ant = palavras.at(-1);
+      if (/^[-‐‑]\p{L}/u.test(t) && ant && /\p{L}$/u.test(ant.word) && i - ant.end < 0.3) { ant.word += t; ant.end = +Math.max(f, ant.end).toFixed(3); continue; }
       palavras.push({ word: t, start: +i.toFixed(3), end: +Math.max(f, i + 0.05).toFixed(3), score: null });
     }
     aoProgresso((k + 1) / regioes.length);
   }
   await asr.dispose?.();
-  return palavras;
+  return { palavras, idioma, prob };
 }
 
 /** Emoção do som (emotion2vec+ large), com a mesma janela do caderno: pelo menos 1 s à volta da frase. */

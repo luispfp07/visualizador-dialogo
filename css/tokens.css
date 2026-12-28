@@ -47,6 +47,9 @@
   --cor-camara-foco:var(--p-camara-100);
   --cor-palco-fundo:var(--p-palco-950);            /* atrás do lettering quando o vídeo está escondido (o da demo) */
 
+  /* ---- linha do tempo ---- */
+  --cor-linha-fundo:#161614; --cor-linha-onda:#383733; --cor-linha-duvida:#ff6a5e;
+
   /* ---- estados ---- */
   --cor-estado-erro:var(--p-revisao-600);
   --cor-estado-ok:var(--p-ok-600);
@@ -59,13 +62,14 @@
 
   /* ---- espaço (base 4) ---- */
   --esp-1:4px; --esp-2:8px; --esp-3:12px; --esp-4:16px; --esp-5:24px; --esp-6:32px; --esp-7:48px;
+  --linha-alt:0px;      /* altura da linha do tempo; 0 quando não se vê */
   --esp-alvo-min:44px;  /* alvo mínimo de clique */
 
   /* ---- tipo: escala 1,2; Atkinson na interface, Dito só nos espécimes e no palco ---- */
   --tipo-interface:"Atkinson Hyperlegible Next",system-ui,sans-serif;
   --tipo-lettering:"Dito",sans-serif; --tipo-lettering-serif:"Dito Serif",serif;
   --tipo-numeros:tabular-nums;
-  --tipo-12:12px; --tipo-13:13px; --tipo-14:14px; --tipo-16:16px; --tipo-18:18px; --tipo-21:21px; --tipo-26:26px;
+  --tipo-12:12px; --tipo-13:13px; --tipo-14:14px; --tipo-16:16px; --tipo-18:18px; --tipo-21:21px; --tipo-26:26px; --tipo-38:38px;
   --tipo-texto-prova:var(--tipo-21);   /* a transcrição: o maior texto da interface */
   --tipo-corpo:var(--tipo-14); --tipo-rotulo:var(--tipo-13); --tipo-pequeno:var(--tipo-12);
   --tipo-titulo:var(--tipo-18); --tipo-especime:28px;

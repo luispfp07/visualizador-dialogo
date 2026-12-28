@@ -8,12 +8,12 @@ const num = (x, casas = 2) => (+x).toFixed(casas).replace(/\.?0+$/, '').replace(
 
 // como cada emoção mexe nas letras, com as mesmas contas do motor; a = força da emoção (0 a 1, o slider vai até 2×)
 const FORMA_EMOCAO = {
-  raiva: v => { const a = v / 2; return `'ANGL' ${Math.round(100 * Math.min(1, a * 1.25))},'GRAD' ${Math.round(100 * a)},'XOPQ' ${Math.round(96 + 79 * a)},'wght' ${Math.round(600 + 80 * a)}`; },
-  alegria: v => { const a = v / 2; return `'YTLC' ${Math.round(514 + 56 * a)},'wdth' ${Math.round(100 + 30 * a)},'wght' ${Math.round(600 + 100 * a)}`; },
-  tristeza: v => { const a = v / 2; return `'YTLC' ${Math.round(514 - 98 * a)},'wght' ${Math.round(600 - 280 * a)},'wdth' ${Math.round(100 - 20 * a)},'ROND' ${Math.round(80 * a)}`; },
-  medo: v => { const a = v / 2; return `'YOPQ' ${Math.round(79 - 54 * a)},'wght' ${Math.round(600 - 160 * a)},'WOBL' ${Math.round(40 * a)}`; },
-  surpresa: v => { const a = v / 2; return `'wdth' ${Math.round(100 + 40 * a)},'YTLC' ${Math.round(514 + 56 * a)},'wght' 600`; },
-  nojo: v => { const a = v / 2; return `'wdth' ${Math.round(100 - 45 * a)},'XOPQ' ${Math.round(96 - 50 * a)},'wght' 560`; },
+  raiva: v => { const a = v / 2; return `'ANGL' ${Math.round(Math.min(100, 125 * a))},'GRAD' ${Math.round(150 * a)},'XOPQ' ${Math.round(96 + 79 * a)},'wght' ${Math.round(600 + 210 * a)},'wdth' ${Math.round(100 + 8 * a)}`; },
+  alegria: v => { const a = v / 2; return `'YTLC' ${Math.round(514 + 56 * a)},'wdth' ${Math.round(100 + 32 * a)},'wght' ${Math.round(600 + 90 * a)},'ROND' ${Math.round(Math.min(100, 110 * a))},'WOBL' ${Math.round(Math.min(35, 50 * a))}`; },
+  tristeza: v => { const a = v / 2; return `'YTUC' ${Math.round(712 - 184 * a)},'YTLC' ${Math.round(514 - 98 * a)},'wght' ${Math.round(600 - 230 * a)},'wdth' ${Math.round(100 - 12 * a)},'ROND' ${Math.round(60 * a)}`; },
+  medo: v => { const a = v / 2; return `'YOPQ' ${Math.round(79 - 29 * a)},'wght' ${Math.round(600 - 190 * a)},'wdth' ${Math.round(100 - 25 * a)},'slnt' ${Math.round(-9 * a)},'WOBL' ${Math.round(20 * a)}`; },
+  surpresa: v => { const a = v / 2; return `'wdth' ${Math.round(Math.min(151, 100 + 85 * a))},'YTLC' ${Math.round(514 + 56 * a)},'XOPQ' ${Math.round(96 - 35 * a)},'wght' ${Math.round(600 - 130 * a)}`; },
+  nojo: v => { const a = v / 2; return `'wdth' ${Math.round(100 - 62 * a)},'YTLC' ${Math.round(514 - 60 * a)},'ANGL' ${Math.round(90 * a)},'wght' ${Math.round(600 + 90 * a)}`; },
   neutro: () => `'wght' 600`,
 };
 const mult = v => v === 1 ? 'normal' : `${num(v)}×`;
@@ -34,7 +34,32 @@ const EFEITOS = [
   ['sussurro', 'Sussurro', 'A frase sussurrada fica leve e aberta.'],
 ];
 
+// pontos de partida: põem várias características de uma vez, no âmbito escolhido
+const PREDEFINIDOS = [
+  ['Contido', { expressividade: 0.4, intensidade: 0.7, ritmo: 0.8, melodia: 0.6, emocao: 0.6 }],
+  ['Da análise', null],
+  ['Vivo', { expressividade: 0.9, intensidade: 1.25, ritmo: 1.2, melodia: 1.4, emocao: 1.3 }],
+  ['Ao máximo', { expressividade: 1, intensidade: 1.8, ritmo: 1.6, melodia: 2, emocao: 2 }],
+];
+
 export function iniciarAjustar(app) {
+  const pre = $('predefinidos'); let comparar = false;
+  const btComparar = document.createElement('button'); btComparar.type = 'button'; btComparar.className = 'comparar'; btComparar.textContent = 'Comparar sem ajustes'; btComparar.setAttribute('aria-pressed', 'false');
+  btComparar.addEventListener('click', () => { comparar = !comparar; btComparar.setAttribute('aria-pressed', String(comparar)); app.preverAjustes(comparar ? undefined : app.dialogo.ajustes); if (!app.repetir) app.repetirFrase(fraseVista()); rotulo(); });
+  pre.append(...PREDEFINIDOS.map(([nome, v]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pre'; b.dataset.nome = nome; b.textContent = nome;
+    b.addEventListener('click', () => {
+      despachar(); let a = app.dialogo.ajustes;
+      for (const k of ['expressividade', 'intensidade', 'ritmo', 'melodia', 'emocao']) a = v ? definir(a, app.ambito, alvo(), k, v[k]) : repor(a, app.ambito, alvo(), k);
+      guardar(a, `${nome} (${nomeAmbito()})`); app.repetirFrase(fraseVista()); rotulo();
+    }); return b; }), btComparar);
+  // ecrã largo: os sliders ocupam a coluna da esquerda e o palco fica grande; estreito: por baixo do palco
+  const painelAj = $('painel-ajustar'), casaCamara = document.createComment('painel-ajustar'), estreito = matchMedia('(max-width:900px)');
+  painelAj.before(casaCamara);
+  const arrumar = () => { if (estreito.matches) casaCamara.after(painelAj); else $('ecra-ajustar').append(painelAj); };
+  arrumar(); estreito.addEventListener('change', arrumar);
+  $('efeitos').open = !estreito.matches;
+  $('seguir-ajustar').addEventListener('click', () => app.irPasso('exportar'));
+  $('frase-ant').addEventListener('click', () => app.avisar('saltar', -1)); $('frase-seg').addEventListener('click', () => app.avisar('saltar', 1));
   const caixa = $('especimes'), efeitos = $('efeitos-lista');
   let rascunho = null; // ajustes a ser arrastados (ainda não guardados)
   let pendente = null;  // guardar adiado: as setas do teclado disparam "change" a cada toque; junta-se tudo num só passo do histórico
@@ -61,10 +86,11 @@ export function iniciarAjustar(app) {
   const fraseVista = () => frase() || app.dialogo.frases.find(f => f.id === app.motor.fraseEm(app.t)) || app.dialogo.frases.find(f => f.inicio >= app.t) || app.dialogo.frases[0];
   function rotulo() {
     const f = app.repetir && app.dialogo.frases.find(x => x.id === app.repetir.id);
-    $('palco-rotulo').textContent = `A ajustar: ${nomeAmbito()}` + (f ? ` · a repetir a frase das ${num(f.inicio, 1)} s` : '');
+    $('palco-rotulo').textContent = comparar ? 'Sem ajustes' : `A ajustar: ${nomeAmbito()}` + (f ? ` · a repetir a frase das ${num(f.inicio, 1)} s` : '');
     $('palco-rotulo').hidden = false;
   }
   function mexer(chave, valor) {
+    comparar = false; btComparar.setAttribute('aria-pressed', 'false');
     rascunho = definir(rascunho || app.dialogo.ajustes, app.ambito, alvo(), chave, valor); app.preverAjustes(rascunho);
     if (!app.repetir) { app.repetirFrase(fraseVista()); rotulo(); }
   }
@@ -85,7 +111,8 @@ export function iniciarAjustar(app) {
       bt.addEventListener('click', () => guardar(repor(app.dialogo.ajustes, app.ambito, alvo(), c.k), `${c.nome} reposta (${nomeAmbito()})`));
       vem.append(' ', bt);
     }
-    lab.append(b, sub, vem);
+    const desc = document.createElement('span'); desc.textContent = desc.title = sub;
+    lab.append(b, desc, vem);
     const faixa = document.createElement('div'); faixa.className = 'faixa';
     const am = document.createElement('div'); am.className = 'amostras'; am.setAttribute('aria-hidden', 'true');
     const efetivo = valor ?? 0.1;
@@ -142,8 +169,11 @@ export function iniciarAjustar(app) {
       b.disabled = b.dataset.ambito === 'frase' && !frase();
     }
     $('ambito-voz').textContent = vozAtual();
+    const fv = fraseVista(); $('frase-vista').textContent = fv ? fv.palavras.map(w => w.texto).join(' ') : '';
     $('ambito-dica').textContent = app.ambito === 'cena' ? 'Vale para todas as vozes e frases que não tenham ajuste próprio.'
       : app.ambito === 'voz' ? `Vale para todas as frases da voz ${vozAtual()}, por cima da cena.` : 'Vale só para a frase escolhida, por cima da voz e da cena.';
+    comparar = false; btComparar.setAttribute('aria-pressed', 'false'); btComparar.disabled = !aj || ![aj.cena, ...Object.values(aj.vozes || {}), ...Object.values(aj.frases || {})].some(c => c && Object.keys(c).length);
+    for (const b of pre.querySelectorAll('.pre')) { const v = PREDEFINIDOS.find(p => p[0] === b.dataset.nome)[1] || ORIGEM; b.setAttribute('aria-pressed', String(['expressividade', 'intensidade', 'ritmo', 'melodia', 'emocao'].every(k => Math.abs(v[k] - r[k]) < 1e-9))); }
     caixa.replaceChildren(...CARACT.map(c => linhaCaract(c, r, aj)));
     efeitos.replaceChildren(...EFEITOS.map(e => linhaEfeito(e, r)));
     painel.scrollTop = rolar;

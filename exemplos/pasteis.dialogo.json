@@ -1,0 +1,626 @@
+{
+ "formato": "dialogo-voz",
+ "versao": 1,
+ "origem": {
+  "ficheiro": "Três da manhã (cena de exemplo)",
+  "idioma": "pt",
+  "duracao": 23.993,
+  "analise": "escrita à mão"
+ },
+ "vozes": [
+  {
+   "id": "A"
+  },
+  {
+   "id": "B"
+  }
+ ],
+ "frases": [
+  {
+   "voz": "A",
+   "momento": false,
+   "momento_tipo": null,
+   "emocao": "raiva",
+   "emocao_mistura": {
+    "raiva": 0.7,
+    "nojo": 0.3
+   },
+   "ritmo": 0.7,
+   "inicio": 0.4,
+   "fim": 1.984,
+   "pausa_antes": 0.4,
+   "palavras": [
+    {
+     "texto": "Onde",
+     "inicio": 0.4,
+     "fim": 0.736,
+     "intensidade": 0.6,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 239,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.6,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "é",
+     "inicio": 0.776,
+     "fim": 0.932,
+     "intensidade": 0.3,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 185,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.3,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "que",
+     "inicio": 0.972,
+     "fim": 1.248,
+     "intensidade": 0.35,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 181,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.35,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "estiveste?",
+     "inicio": 1.288,
+     "fim": 1.984,
+     "intensidade": 0.85,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 294,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.85,
+      "silabas": 4,
+      "confianca_transcricao": 0.93
+     }
+    }
+   ],
+   "medidas": {
+    "confianca_emocao": 0.78
+   },
+   "id": "f001"
+  },
+  {
+   "voz": "B",
+   "momento": false,
+   "momento_tipo": null,
+   "emocao": "medo",
+   "emocao_mistura": {
+    "medo": 1
+   },
+   "ritmo": 0.35,
+   "inicio": 2.624,
+   "fim": 5.699,
+   "pausa_antes": 0.64,
+   "palavras": [
+    {
+     "texto": "Eu…",
+     "inicio": 2.624,
+     "fim": 3.021,
+     "intensidade": 0.3,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 126,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.3,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "Saí",
+     "inicio": 3.561,
+     "fim": 3.958,
+     "intensidade": 0.35,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 130,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.35,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "só",
+     "inicio": 3.998,
+     "fim": 4.308,
+     "intensidade": 0.3,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 118,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.3,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "um",
+     "inicio": 4.348,
+     "fim": 4.659,
+     "intensidade": 0.25,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 117,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.25,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "bocadinho.",
+     "inicio": 4.699,
+     "fim": 5.699,
+     "intensidade": 0.35,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 131,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.35,
+      "silabas": 4,
+      "confianca_transcricao": 0.14
+     }
+    }
+   ],
+   "medidas": {
+    "confianca_emocao": 0.78
+   },
+   "id": "f002"
+  },
+  {
+   "voz": "A",
+   "momento": false,
+   "momento_tipo": null,
+   "emocao": "surpresa",
+   "emocao_mistura": {
+    "surpresa": 0.6,
+    "raiva": 0.4
+   },
+   "ritmo": 0.85,
+   "inicio": 5.989,
+   "fim": 6.819,
+   "pausa_antes": 0.29,
+   "palavras": [
+    {
+     "texto": "Um",
+     "inicio": 5.989,
+     "fim": 6.165,
+     "intensidade": 0.7,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 271,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.7,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "bocadinho?!",
+     "inicio": 6.204,
+     "fim": 6.819,
+     "intensidade": 0.95,
+     "prolongar": 5,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 325,
+      "variacao_tom_st": 7,
+      "intensidade_bruta": 0.95,
+      "silabas": 4,
+      "confianca_transcricao": 0.93
+     }
+    }
+   ],
+   "medidas": {
+    "confianca_emocao": 0.78
+   },
+   "id": "f003"
+  },
+  {
+   "voz": "A",
+   "momento": false,
+   "momento_tipo": null,
+   "emocao": "raiva",
+   "emocao_mistura": {
+    "raiva": 1
+   },
+   "ritmo": 0.9,
+   "inicio": 7.059,
+   "fim": 8.142,
+   "pausa_antes": 0.24,
+   "palavras": [
+    {
+     "texto": "São",
+     "inicio": 7.059,
+     "fim": 7.266,
+     "intensidade": 0.8,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 291,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.8,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "três",
+     "inicio": 7.306,
+     "fim": 7.558,
+     "intensidade": 1,
+     "prolongar": 2,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 382,
+      "variacao_tom_st": 7,
+      "intensidade_bruta": 1,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "da",
+     "inicio": 7.598,
+     "fim": 7.76,
+     "intensidade": 0.5,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 214,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.5,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "manhã!",
+     "inicio": 7.8,
+     "fim": 8.142,
+     "intensidade": 0.95,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 325,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.95,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    }
+   ],
+   "medidas": {
+    "confianca_emocao": 0.78
+   },
+   "id": "f004"
+  },
+  {
+   "voz": "B",
+   "momento": false,
+   "momento_tipo": null,
+   "emocao": "tristeza",
+   "emocao_mistura": {
+    "tristeza": 0.7,
+    "medo": 0.3
+   },
+   "ritmo": 0.15,
+   "inicio": 9.682,
+   "fim": 14.189,
+   "pausa_antes": 1.54,
+   "palavras": [
+    {
+     "texto": "Desculpa.",
+     "inicio": 9.682,
+     "fim": 10.755,
+     "intensidade": 0.3,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 125,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.3,
+      "silabas": 3,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "Não",
+     "inicio": 11.395,
+     "fim": 11.861,
+     "intensidade": 0.25,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 127,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.25,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "queria",
+     "inicio": 11.901,
+     "fim": 12.67,
+     "intensidade": 0.2,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 115,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.2,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "preocupar-te.",
+     "inicio": 12.71,
+     "fim": 14.189,
+     "intensidade": 0.25,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 116,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.25,
+      "silabas": 4,
+      "confianca_transcricao": 0.11
+     }
+    }
+   ],
+   "medidas": {
+    "confianca_emocao": 0.78
+   },
+   "id": "f005"
+  },
+  {
+   "voz": "A",
+   "momento": false,
+   "momento_tipo": null,
+   "emocao": "neutro",
+   "emocao_mistura": {
+    "neutro": 1
+   },
+   "ritmo": 0.5,
+   "inicio": 15.629,
+   "fim": 17.654,
+   "pausa_antes": 1.44,
+   "palavras": [
+    {
+     "texto": "Pronto.",
+     "inicio": 15.629,
+     "fim": 16.274,
+     "intensidade": 0.45,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 213,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.45,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "Estás",
+     "inicio": 16.314,
+     "fim": 16.809,
+     "intensidade": 0.4,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 200,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.4,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "em",
+     "inicio": 16.849,
+     "fim": 17.119,
+     "intensidade": 0.3,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 166,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.3,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "casa.",
+     "inicio": 17.159,
+     "fim": 17.654,
+     "intensidade": 0.55,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 223,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.55,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    }
+   ],
+   "medidas": {
+    "confianca_emocao": 0.22
+   },
+   "id": "f006"
+  },
+  {
+   "voz": "B",
+   "momento": false,
+   "momento_tipo": null,
+   "emocao": "surpresa",
+   "emocao_mistura": {
+    "surpresa": 0.55,
+    "alegria": 0.45
+   },
+   "ritmo": 0.65,
+   "inicio": 18.194,
+   "fim": 19.997,
+   "pausa_antes": 0.54,
+   "palavras": [
+    {
+     "texto": "Trouxe",
+     "inicio": 18.194,
+     "fim": 18.678,
+     "intensidade": 0.6,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 141,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.6,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "pastéis",
+     "inicio": 18.718,
+     "fim": 19.266,
+     "intensidade": 0.75,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 140,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.75,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "de",
+     "inicio": 19.306,
+     "fim": 19.536,
+     "intensidade": 0.3,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 116,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.3,
+      "silabas": 1,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "nata!",
+     "inicio": 19.576,
+     "fim": 19.997,
+     "intensidade": 0.95,
+     "prolongar": 1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 150,
+      "variacao_tom_st": 7,
+      "intensidade_bruta": 0.95,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    }
+   ],
+   "medidas": {
+    "confianca_emocao": 0.78
+   },
+   "id": "f007"
+  },
+  {
+   "voz": "A",
+   "momento": false,
+   "momento_tipo": null,
+   "emocao": "alegria",
+   "emocao_mistura": {
+    "alegria": 1
+   },
+   "ritmo": 0.6,
+   "inicio": 20.436,
+   "fim": 22.393,
+   "pausa_antes": 0.439,
+   "palavras": [
+    {
+     "texto": "Pastéis?",
+     "inicio": 20.436,
+     "fim": 21.084,
+     "intensidade": 0.8,
+     "prolongar": 4,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 309,
+      "variacao_tom_st": 7,
+      "intensidade_bruta": 0.8,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "Então",
+     "inicio": 21.124,
+     "fim": 21.57,
+     "intensidade": 0.5,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 210,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.5,
+      "silabas": 2,
+      "confianca_transcricao": 0.93
+     }
+    },
+    {
+     "texto": "perdoo-te!",
+     "inicio": 21.61,
+     "fim": 22.393,
+     "intensidade": 0.9,
+     "prolongar": -1,
+     "momento": false,
+     "medidas": {
+      "tom_hz": 311,
+      "variacao_tom_st": 2,
+      "intensidade_bruta": 0.9,
+      "silabas": 3,
+      "confianca_transcricao": 0.93
+     }
+    }
+   ],
+   "medidas": {
+    "confianca_emocao": 0.78
+   },
+   "id": "f008"
+  }
+ ]
+}

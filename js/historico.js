@@ -34,6 +34,22 @@ export async function lerLocal(chave) {
     return await new Promise((res) => { const r = db.transaction(LOJA).objectStore(LOJA).get(chave); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); });
   } catch { return null; }
 }
+// A sessão mais recente de um ficheiro: a chave dele, ou uma das que nasceram de o abrir outra vez "sem as correções".
+export async function lerSessao(base) {
+  return (await listarLocal(Infinity)).find(s => s.chave === base || s.chave.startsWith(base + '#')) || null;
+}
 export async function apagarLocal(chave) {
   try { const db = await abrir(); db.transaction(LOJA, 'readwrite').objectStore(LOJA).delete(chave); } catch { /* sem guarda local */ }
+}
+// As sessões guardadas neste browser, da mais recente para a mais antiga (para continuar onde se ficou).
+export async function listarLocal(limite = 5) {
+  try {
+    const db = await abrir();
+    const todas = await new Promise(res => {
+      const r = [], c = db.transaction(LOJA).objectStore(LOJA).openCursor();
+      c.onsuccess = () => { const k = c.result; if (!k) return res(r); const v = k.value; if (v && v.dialogo && Array.isArray(v.dialogo.frases)) r.push({ chave: k.key, quando: v.quando, dialogo: v.dialogo }); k.continue(); };
+      c.onerror = () => res(r);
+    });
+    return todas.sort((a, b) => b.quando - a.quando).slice(0, limite);
+  } catch { return []; }
 }

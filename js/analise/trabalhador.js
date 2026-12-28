@@ -12,9 +12,19 @@ const CACHE = 'visualizador-modelos-v1';
 const enviar = (m, t) => postMessage(m, t || []);
 
 ort.env.wasm.wasmPaths = RAIZ + 'vendor/ort/';
-ort.env.wasm.numThreads = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4)));
 tf.env.backends.onnx.wasm.wasmPaths = RAIZ + 'vendor/ort/';
-tf.env.backends.onnx.wasm.numThreads = ort.env.wasm.numThreads;
+
+// O onnxruntime abre um trabalhador por fio e, se o browser os recusar, fica à espera para sempre, sem erro.
+// Experimenta-se primeiro com um: se não responder, a análise corre num só fio (mais lenta, mas acaba).
+async function fiosPossiveis() {
+  const quero = Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4));
+  if (!self.crossOriginIsolated || quero === 1) return 1;
+  const abre = await new Promise(res => {
+    let w; const k = setTimeout(() => res(false), 8000), fim = v => { clearTimeout(k); w?.terminate(); res(v); };
+    try { w = new Worker(new URL('./fio.js', import.meta.url), { type: 'module' }); w.onmessage = () => fim(true); w.onerror = () => fim(false); } catch { fim(false); }
+  });
+  return abre ? quero : 1;
+}
 
 // descargas: o transformers.js avisa ficheiro a ficheiro; juntamos tudo numa só conta de MB
 const descargas = new Map();
@@ -67,6 +77,8 @@ onmessage = async ({ data: m }) => {
     if (local) { tf.env.remoteHost = new URL(local, self.location.href).href; tf.env.remotePathTemplate = '{model}/'; }
     const urlDe = id => local ? `${local}${MODELOS[id].repo}/${MODELOS[id].ficheiro}` : `https://huggingface.co/${MODELOS[id].repo}/resolve/main/${MODELOS[id].ficheiro}`;
     enviar({ tipo: 'progresso', etapa: 'preparar', rotulo: 'A preparar', fracao: 0 });
+    const fios = await fiosPossiveis(); ort.env.wasm.numThreads = fios; tf.env.backends.onnx.wasm.numThreads = fios;
+    if (fios === 1) enviar({ tipo: 'aviso', texto: 'Este browser só deixa usar um núcleo: a análise vai demorar mais.' });
     const pyo = await regras();
     // o transformers.js passa o progress_callback a cada from_pretrained/pipeline
     const tfComProgresso = new Proxy(tf, { get(alvo, k) {
@@ -77,7 +89,7 @@ onmessage = async ({ data: m }) => {
     } });
     const sessao = async id => ort.InferenceSession.create(await ficheiroModelo(urlDe(id)), { executionProviders: ['wasm'] });
     const dialogo = await analisar({ tf: tfComProgresso, ort, py: pyo, sessao, audio: { l: m.l, r: m.r }, vozes: m.vozes, idioma: m.idioma, isolar: m.isolar !== false, nome: m.nome,
-      aoProgresso: p => enviar({ tipo: 'progresso', ...p }) });
+      aoProgresso: p => enviar({ tipo: 'progresso', ...p }), aoAviso: texto => enviar({ tipo: 'aviso', texto }) });
     enviar({ tipo: 'feito', dialogo });
   } catch (e) {
     console.error(e);

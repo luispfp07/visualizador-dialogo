@@ -21,7 +21,7 @@ test('Scarlet de 2 dez (sem sussurro nem ajustes) abre', () => {
   assert.ok(d.frases.every(f => f.id));
 });
 test('ids que já existem mantêm-se e não se repetem', () => {
-  const d = lerDialogo(JSON.stringify({ formato: 'dialogo-voz', frases: [{ id: 'f002', palavras: [] }, { palavras: [] }, { palavras: [] }] }));
+  const d = lerDialogo(JSON.stringify({ formato: 'dialogo-voz', frases: [{ id: 'f002', palavras: [{ texto: 'olá', inicio: 0, fim: 0.5 }] }, { palavras: [{ texto: 'olá', inicio: 0, fim: 0.5 }] }, { palavras: [{ texto: 'olá', inicio: 0, fim: 0.5 }] }] }));
   assert.equal(d.frases[0].id, 'f002');
   assert.equal(new Set(d.frases.map(f => f.id)).size, 3);
 });
@@ -30,7 +30,7 @@ test('serializar e voltar a ler dá o mesmo', () => {
   assert.deepEqual(lerDialogo(serializar(d)), d);
 });
 test('campos desconhecidos mantêm-se', () => {
-  const d = lerDialogo(JSON.stringify({ formato: 'dialogo-voz', extra: 1, frases: [{ palavras: [], novo: 'x' }] }));
+  const d = lerDialogo(JSON.stringify({ formato: 'dialogo-voz', extra: 1, frases: [{ palavras: [{ texto: 'olá', inicio: 0, fim: 0.5 }], novo: 'x' }] }));
   assert.equal(d.extra, 1); assert.equal(d.frases[0].novo, 'x');
 });
 test('texto que não é JSON dá erro claro', () => {
@@ -43,4 +43,7 @@ test('duração = fim da última palavra', () => {
   const d = lerDialogo(ler('exemplos/hereditary.dialogo.json'));
   const fim = Math.max(...d.frases.flatMap(f => f.palavras.map(p => p.fim)));
   assert.equal(duracao(d), fim);
+});
+test('ficheiro sem nenhuma frase com texto dá erro claro', () => {
+  assert.throws(() => lerDialogo(JSON.stringify({ formato: 'dialogo-voz', frases: [{ palavras: [] }] })), e => e instanceof ErroDados && /nenhuma frase com texto/.test(e.message));
 });

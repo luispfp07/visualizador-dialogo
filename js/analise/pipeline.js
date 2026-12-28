@@ -5,6 +5,8 @@ import { separarVoz, DEMUCS } from './demucs.js';
 import { reamostrar, paraMono } from './reamostrar.js';
 import { trocosDeFala, regioesDeFala, transcrever, emocaoDoSom, emocaoDoTexto, SR, MODELOS } from './modelos.js';
 
+const NOME_LINGUA = { pt: 'português', en: 'inglês', es: 'espanhol', fr: 'francês' };
+
 // etapas e o peso de cada uma na barra (tempo medido num portátil de 4 núcleos, sem placa gráfica)
 export const ETAPAS = [
   ['isolar', 'A separar a voz da música e dos ruídos', 0.40],
@@ -20,7 +22,7 @@ const pyJson = (py, codigo) => JSON.parse(py.runPython(codigo));
 const paraPy = (py, nome, v) => py.globals.set(nome, JSON.stringify(v));
 
 // intermedios (opcional): guarda/reaproveita o som isolado, os troços e as palavras (para os testes não repetirem horas de trabalho)
-export async function analisar({ tf, ort, py, sessao, audio, vozes = 2, idioma = 'en', isolar = true, nome = 'cena', aoProgresso = () => {}, cancelado = () => false, intermedios = {} }) {
+export async function analisar({ tf, ort, py, sessao, audio, vozes = 2, idioma = 'auto', isolar = true, nome = 'cena', aoProgresso = () => {}, aoAviso = () => {}, cancelado = () => false, intermedios = {} }) {
   py.runPython('import json, analise_web as aw, dialogo_voz as dv');
   const T = {}, t0 = Date.now();
   let feito = 0;
@@ -57,8 +59,13 @@ export async function analisar({ tf, ort, py, sessao, audio, vozes = 2, idioma =
   });
 
   // 3. transcrever
-  const words = intermedios.words || await etapa('transcrever', p => transcrever(tf, voz16, regioes, idioma, p, cancelado));
-  intermedios.words = words;
+  if (!intermedios.words) {
+    const tr = await etapa('transcrever', p => transcrever(tf, voz16, regioes, idioma, p, cancelado));
+    intermedios.words = tr.palavras; intermedios.idioma = tr.idioma; intermedios.probIdioma = tr.prob;
+  } else await etapa('transcrever', async () => {});
+  const words = intermedios.words;
+  if (intermedios.idioma) idioma = intermedios.idioma;
+  if (intermedios.probIdioma) aoAviso(`Língua detetada: ${NOME_LINGUA[idioma]} (${Math.round(100 * intermedios.probIdioma[idioma])}% de certeza). Se não for, escolhe a língua e analisa de novo.`);
   if (!words.length) throw new Error('Não encontrei palavras neste vídeo.');
 
   // 4. medidas (as curvas do Praat, em numpy) e as frases
@@ -87,6 +94,7 @@ WS, INFO_P = aw.palavras(json.loads(words_js), [tuple(t) for t in json.loads(tro
     T.total = Math.round((Date.now() - t0) / 100) / 10;
     const origem = {
       ficheiro: nome, voz_isolada: isolar, analise: 'browser',
+      idioma_detetado: intermedios.probIdioma ? { idioma, probabilidades: intermedios.probIdioma } : null,
       modelos: { transcricao: MODELOS.whisper.repo, vozes: `${MODELOS.segmentacao.repo} + ${MODELOS.vozes.repo}`, emocao: MODELOS.emocao.repo,
         emocao_texto: respostasTexto ? MODELOS.emocaoTexto.repo : null, isolamento: isolar ? 'htdemucs (onnx)' : null },
       separacao_vozes: infoVozes,

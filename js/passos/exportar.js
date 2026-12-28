@@ -1,42 +1,57 @@
 // Passo Exportar · sequência PNG transparente num .zip (como na v40) e o .json corrigido.
-import { CAPACIDADES } from '../capacidades.js';
+import { fotogramasPorImagem } from '../capacidades.js';
 import { serializar } from '../dados.js';
 import { exportarSequencia, fontesEmbutidas, tamanhoSaida, descarregar } from '../exportar/fotogramas.js';
+import { exportarMov, exportarMp4, capacidadesMp4 } from '../exportar/video.js';
+import { escreverSrt, escreverVtt } from '../legendas.js';
 
 const $ = id => document.getElementById(id);
 const mb = b => (b / 1048576).toFixed(1).replace('.', ',');
 const lerNum = id => { const v = parseFloat(String($(id).value).replace(',', '.')); return isFinite(v) ? v : 0; }; // aceita 12,5 e 12.5
 const pôrNum = (id, v) => { $(id).value = (+v).toFixed(1).replace('.', ','); };
 const duracaoTxt = s => s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
-// medido no Chrome do contentor: ~40 ms e ~32 KB por imagem de 1080×1350; escala com os píxeis
-const MS_REF = 40, KB_REF = 32, PX_REF = 1080 * 1350;
+// medido no Chrome, por imagem de 1080×1350; escala com os píxeis
+const REF = { png: { ms: 60, kb: 80 }, mov: { ms: 95, kb: 130 }, mp4: { ms: 110, kb: 25 } }, PX_REF = 1080 * 1350;
+const EXT = { png: 'zip', mov: 'mov', mp4: 'mp4' };
 
 export function iniciarExportar(app) {
-  const msg = $('exp-msg'); let cancelar = false;
-  const base = () => ((app.nomeJson || 'cena').replace(/\.json$/i, '').replace(/\.dialogo.*$/, '').replace(/[^\w-]+/g, '_')) || 'cena';
+  const msg = $('exp-msg'); let cancelar = false, mp4 = { video: false, som: false }, vista = null, escolhida = false, cenaToda = true; // cenaToda: o intervalo acompanha a duração até alguém o mudar
+  const saida = () => document.querySelector('input[name=saida]:checked').value;
+  const radio = v => document.querySelector(`input[name=saida][value=${v}]`);
+  const temImagem = () => !!app.video.wh;
+  capacidadesMp4().then(c => { mp4 = c; radio('mp4').disabled = !c.video; if (app.dialogo && app.passo === 'exportar') formato(); });
+  for (const r of document.querySelectorAll('input[name=saida]')) r.addEventListener('change', () => { escolhida = true; info(); });
+  app.intervalo = () => [Math.max(0, lerNum('exp-de')), Math.min(app.duracao(), lerNum('exp-ate'))];
+  app.definirIntervalo = (qual, t) => { if (app.ocupado) return; cenaToda = false; const [a, b] = app.intervalo(); if (qual === 'de') pôrNum('exp-de', Math.min(t, b - 0.1)); else pôrNum('exp-ate', Math.max(t, a + 0.1)); info(); };
+  const base = () => ((app.nomeJson || 'cena').replace(/\.(json|srt|vtt)$/i, '').replace(/\.dialogo.*$/, '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\w-]+/g, '_')) || 'cena';
   const palco = () => app.motor.palco.el;
   const tamanho = () => tamanhoSaida(app.ar || palco().clientWidth / palco().clientHeight, 1, $('exp-tamanho').value, app.video.wh);
 
   function info() {
     if (!app.dialogo) return;
     const [w, h] = tamanho(), fps = +$('exp-fps').value;
-    const n = Math.max(0, Math.round((lerNum('exp-ate') - lerNum('exp-de')) * fps));
-    const k = (w * h) / PX_REF, seg = n * MS_REF * k / 1000, megas = n * KB_REF * k / 1024;
-    $('exp-info').textContent = `Vai sair: ${w}×${h} px, ${n} imagens (${fps} por segundo). Cerca de ${duracaoTxt(seg)} a exportar e ${megas < 10 ? megas.toFixed(1).replace('.', ',') : Math.round(megas)} MB no .zip.`;
-    $('exp-info').classList.toggle('aviso', n > 1000);
+    const [de, ate] = app.intervalo(), n = Math.max(0, Math.round((ate - de) * fps));
+    const s = saida(), k = (w * h) / PX_REF, seg = n * REF[s].ms * k / 1000, megas = n * REF[s].kb * k / 1024;
+    $('exp-ir').textContent = `Exportar .${EXT[s]}`; app.avisar('intervalo');
+    $('exp-info').textContent = `Vai sair: ${w}×${h} px, ${n} imagens (${fps} por segundo). Cerca de ${duracaoTxt(seg)} a exportar e ${megas < 10 ? megas.toFixed(1).replace('.', ',') : Math.round(megas)} MB.`;
+    const parte = app.dialogo.frases.filter(f => f.inicio < de - 0.05 || f.fim > ate + 0.05), fora = parte.length, cortada = parte.some(f => f.inicio < ate - 0.05 && f.fim > de + 0.05);
+    if (fora && n) $('exp-info').textContent += ` ${fora === 1 ? '1 frase fica' : `${fora} frases ficam`} de fora${cortada ? ', ou cortada' + (fora === 1 ? '' : 's') : ''}.`;
+    $('exp-info').classList.toggle('aviso', n > 1000 || cortada);
     if (n > 1000) $('exp-info').textContent += ' São muitas imagens: deixa o separador aberto e à frente até acabar.';
   }
-  function tudo() { pôrNum('exp-de', 0); pôrNum('exp-ate', app.duracao()); info(); }
+  // arredonda para cima: 27,84 s escritos como 27,8 cortavam o fim
+  function tudo() { cenaToda = true; pôrNum('exp-de', 0); pôrNum('exp-ate', Math.ceil(app.duracao() * 10 - 1e-6) / 10); info(); }
+  ['exp-de', 'exp-ate'].forEach(id => $(id).addEventListener('input', () => { cenaToda = false; }));
   ['exp-tamanho', 'exp-fps', 'exp-de', 'exp-ate'].forEach(id => $(id).addEventListener('input', info));
   $('exp-tudo').addEventListener('click', tudo);
-  $('exp-safari').hidden = CAPACIDADES.podeExportar;
-  $('exp-ir').disabled = !CAPACIDADES.podeExportar;
+  let pode = true;
+  fotogramasPorImagem().then(n => { const sim = n > 0; pode = sim; $('exp-safari').hidden = sim; $('saidas').disabled = !sim; if (!app.ocupado) $('exp-ir').disabled = !sim; });
 
   $('exp-ir').addEventListener('click', async () => {
-    const fps = +$('exp-fps').value, t0 = Math.max(0, lerNum('exp-de')), t1 = Math.min(app.duracao(), Math.max(t0, lerNum('exp-ate')));
+    const s = saida(), fps = +$('exp-fps').value, t0 = Math.max(0, lerNum('exp-de')), t1 = Math.min(app.duracao(), Math.max(t0, lerNum('exp-ate')));
     if (Math.round((t1 - t0) * fps) < 1) { msg.textContent = 'O intervalo está vazio: escolhe “De” e “Até”.'; return; }
     const [OW, OH] = tamanho(), estavaATocar = app.aTocar, reduzido = app.motor.movimentoReduzido;
-    app.tocar(false); app.ocupado = true; cancelar = false;
+    app.tocar(false); app.ocupar(true); cancelar = false; $('exp-flutuante-txt').textContent = 'A exportar…';
     app.motor.definirMovimentoReduzido(false); // exporta-se sempre o movimento todo, peça o sistema o que pedir
     $('exp-ir').disabled = true; $('exp-parar').hidden = false; $('exp-progresso').hidden = false; $('exp-barra').style.width = '0';
     msg.textContent = 'A preparar as fontes…';
@@ -44,11 +59,15 @@ export function iniciarExportar(app) {
     try {
       const fontes = await fontesEmbutidas(app.fontes);
       const aj = app.dialogo.ajustes || {};
-      r = await exportarSequencia(app.motor, {
+      let visto = false; app.verFundo(t0, t1).then(() => { visto = true; });
+      for (; !visto && !cancelar; await new Promise(r => setTimeout(r, 50))) if (app.fundoPorVer()) msg.textContent = `A ver o vídeo por trás da letra: faltam ${app.fundoPorVer()} imagens`;
+      r = await ({ png: exportarSequencia, mov: exportarMov, mp4: exportarMp4 })[s](app.motor, {
+        video: app.video.ficheiro || null, comImagem: temImagem(), comSom: mp4.som, fundo: getComputedStyle(document.documentElement).getPropertyValue('--p-palco-950').trim(),
         t0, t1, fps, OW, OH, base: base(), fontes,
         cancelado: () => cancelar,
         aoProgresso: (feitos, total, falta) => {
           $('exp-barra').style.width = (100 * feitos / total).toFixed(1) + '%';
+          $('exp-flutuante-txt').textContent = `A exportar: ${Math.floor(100 * feitos / total)}%`;
           msg.textContent = `A exportar: ${feitos} de ${total} imagens · falta ${falta < 60 ? Math.ceil(falta) + ' s' : Math.ceil(falta / 60) + ' min'}`;
         },
         leiaMe: n => [
@@ -56,22 +75,25 @@ export function iniciarExportar(app) {
           `Cena: ${app.nomeJson || 'exemplo'}`, `Vídeo: ${app.video.nome || '(nenhum)'}`,
           `Tamanho: ${OW}x${OH} px`, `Imagens por segundo: ${fps}`,
           `Intervalo: ${t0.toFixed(2)} s a ${(t0 + n / fps).toFixed(2)} s (${n} imagens; a imagem 00000 é o segundo ${t0.toFixed(2)})`,
-          `Cor: ${aj.cor && aj.cor.modo === 'unica' ? aj.cor.unica : 'por voz e emoção'} · ajustes guardados no .json`,
+          `Cor: ${aj.cor && aj.cor.modo === 'unica' ? aj.cor.unica : `por voz e emoção, tinta ${{ clara: 'clara', escura: 'escura' }[aj.cor && aj.cor.tinta] || 'automática'}`} · ajustes guardados no .json`,
           `Importar no editor como sequência de imagens a ${fps} imagens por segundo e pôr por cima do vídeo.`, '',
         ].join('\r\n'),
       });
     } catch (e) { erro = e; }
     app.motor.definirMovimentoReduzido(reduzido);
-    app.ocupado = false; app.irPara(app.t, true); if (estavaATocar) app.tocar(true);
-    $('exp-ir').disabled = !CAPACIDADES.podeExportar; $('exp-parar').hidden = true; $('exp-progresso').hidden = true;
-    if (erro) { msg.textContent = erro.name === 'SecurityError' ? 'Este browser não deixa copiar o palco para imagem (acontece no Safari). Abre a app no Chrome, no Edge ou no Firefox.' : `A exportação falhou: ${erro.message || erro}`; return; }
-    if (!r) { msg.textContent = 'Exportação cancelada.'; return; }
-    const nome = `${base()}_camada_${OW}x${OH}_${fps}fps.zip`;
-    window.__ultimoZip = r.zip;
-    try { await descarregar(r.zip, nome, 'application/zip'); msg.textContent = `Guardado: ${nome} (${mb(r.zip.size)} MB, ${r.n} imagens).`; }
+    app.ocupar(false); app.irPara(app.t, true); app.verFundo(); if (estavaATocar) app.tocar(true);
+    $('exp-ir').disabled = !pode; $('exp-parar').hidden = true; $('exp-progresso').hidden = true;
+    const avisar = () => { if (app.passo !== 'exportar') app.mensagem(msg.textContent); };
+    if (erro) { msg.textContent = erro.name === 'SecurityError' ? 'Este browser não deixa copiar o palco para imagem (acontece em versões antigas do Safari). Abre a app no Chrome, no Edge ou no Firefox.' : `A exportação falhou: ${erro.message || erro}.`; avisar(); return; }
+    if (!r) { msg.textContent = 'Exportação cancelada.'; avisar(); return; }
+    const nome = `${base()}_${s === 'mp4' ? 'video' : 'camada'}_${OW}x${OH}_${fps}fps.${EXT[s]}`;
+    window.__ultimoFicheiro = r.ficheiro; // para os testes
+    if (vista) URL.revokeObjectURL(vista); vista = null;
+    try { await descarregar(r.ficheiro, nome, r.ficheiro.type); msg.textContent = `Guardado: ${nome} (${mb(r.ficheiro.size)} MB, ${r.n} imagens).${s === 'mp4' && app.video.nome && !r.som ? ' Saiu sem som: este browser não grava AAC, ou o vídeo não tem som.' : ''}${s === 'mov' ? ' No editor, põe-no por cima do vídeo. Se o contorno ficar escuro, interpreta o alfa como “direto” (straight).' : ''}`; }
     catch (e) { msg.textContent = e && e.code === 'declined' ? 'Descarga cancelada.' : `Não foi possível descarregar aqui (${(e && e.code) || 'erro'}).`; }
+    avisar();
   });
-  $('exp-parar').addEventListener('click', () => { cancelar = true; });
+  for (const id of ['exp-parar', 'exp-flutuante-parar']) $(id).addEventListener('click', () => { cancelar = true; });
 
   $('exp-json').addEventListener('click', async () => {
     const nome = base() + '.corrigido.dialogo.json';
@@ -79,24 +101,34 @@ export function iniciarExportar(app) {
     catch (e) { msg.textContent = e && e.code === 'declined' ? 'Descarga cancelada.' : `Não foi possível descarregar aqui (${(e && e.code) || 'erro'}).`; }
   });
 
+  const legendas = async (ext, txt) => { const nome = `${base()}.${ext}`; try { await descarregar(txt, nome, 'text/plain'); msg.textContent = `Guardado: ${nome}.`; } catch (e) { msg.textContent = e && e.code === 'declined' ? 'Descarga cancelada.' : 'Não foi possível descarregar aqui.'; } };
+  $('exp-srt').addEventListener('click', () => legendas('srt', escreverSrt(app.dialogo)));
+  $('exp-vtt').addEventListener('click', () => legendas('vtt', escreverVtt(app.dialogo)));
+
   // formato: proporção e cor da camada (mudam também a pré-visualização)
-  const corAtual = () => ({ modo: $('cor-modo').value, unica: $('cor-unica').value });
+  const corAtual = () => ({ modo: $('cor-modo').value, unica: $('cor-unica').value, tinta: $('cor-tinta').value });
   const guardar = (ajustes, m) => app.alterar({ ...app.dialogo, ajustes }, m);
   $('cor-modo').addEventListener('change', () => guardar({ ...(app.dialogo.ajustes || {}), cor: corAtual() }, $('cor-modo').value === 'unica' ? 'uma só cor' : 'cor por voz e emoção'));
+  $('cor-tinta').addEventListener('change', () => guardar({ ...(app.dialogo.ajustes || {}), cor: corAtual() }, `tinta ${$('cor-tinta').selectedOptions[0].textContent.toLowerCase()}`));
   $('cor-unica').addEventListener('input', () => app.preverCor(corAtual()));
   $('cor-unica').addEventListener('change', () => guardar({ ...(app.dialogo.ajustes || {}), cor: corAtual() }, `cor única ${$('cor-unica').value}`));
   $('proporcao').addEventListener('change', () => guardar({ ...(app.dialogo.ajustes || {}), proporcao: $('proporcao').value }, `proporção ${$('proporcao').selectedOptions[0].textContent}`));
   function formato() {
     const aj = app.dialogo.ajustes || {}, cor = aj.cor || { modo: 'voz', unica: '#f3ecdf' };
     $('cor-modo').value = cor.modo; $('cor-unica').value = cor.unica || '#f3ecdf'; $('cor-unica-l').hidden = cor.modo !== 'unica';
+    $('cor-tinta').value = cor.tinta || 'auto'; $('cor-tinta-l').hidden = cor.modo === 'unica'; $('cor-tinta-nota').hidden = cor.modo === 'unica' || $('cor-tinta').value !== 'auto';
+    $('cor-tinta-nota').textContent = temImagem() ? 'Em cada frase, a tinta fica clara ou escura conforme o vídeo por trás. Se vais pôr a camada por cima de outro vídeo, escolhe Clara ou Escura.' : 'Sem vídeo carregado, a tinta fica clara.';
     $('proporcao').value = aj.proporcao || 'video';
     $('proporcao').options[0].textContent = app.video.wh ? `Do vídeo (${app.video.wh[0]}×${app.video.wh[1]})` : 'Do vídeo (sem vídeo: 4:5)';
+    if (!escolhida) radio(mp4.video && temImagem() ? 'mp4' : 'mov').checked = true; // com vídeo, o mais pedido é o vídeo pronto
+    $('s-mp4').textContent = !mp4.video ? 'Este browser não grava vídeo. Experimenta o Chrome ou o Edge.' : temImagem() ? `A letra por cima do vídeo${mp4.som ? ', com som' : ', sem som neste browser'}.` : 'Sem vídeo carregado, sai a letra sobre fundo escuro.';
     $('exp-movimento').hidden = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   app.ouvir((tipo, dado) => {
+    if (tipo === 'aberto') { cenaToda = true; msg.textContent = ''; } // outra cena, outro intervalo
     if (app.passo !== 'exportar' || !app.dialogo) return;
-    if (tipo === 'passo') { formato(); if (lerNum('exp-ate') <= 0) tudo(); else info(); }
-    if (tipo === 'dialogo') { formato(); info(); }
+    if (tipo === 'passo') { formato(); if (cenaToda) tudo(); else info(); }
+    if (tipo === 'dialogo') { formato(); if (cenaToda) tudo(); else info(); }
   });
 }

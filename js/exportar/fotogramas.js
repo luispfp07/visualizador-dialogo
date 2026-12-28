@@ -2,6 +2,7 @@
 // copiado do palco para uma imagem SVG (com as fontes Dito embutidas) e passado a PNG com fundo transparente.
 // Vários fotogramas vão juntos numa só imagem SVG, para as fontes só serem lidas uma vez por lote.
 import { crc32, zipBlob } from './zip.js';
+import { fotogramasPorImagem } from '../capacidades.js';
 
 const CSS_PALCO = '.block,.goo{position:absolute;inset:0}.line{position:absolute;display:flex;align-items:flex-end;white-space:nowrap;font-family:"Dito",sans-serif}.l{display:inline-block;line-height:1;height:1em}.gap{display:inline-block;width:.22em;height:1px}';
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -29,38 +30,60 @@ export function tamanhoSaida(SW, SH, escolha, videoWH) {
   return [par(OW), par(OH)];
 }
 
-// Devolve {zip, n}. Lança SecurityError no Safari (o canvas fica "manchado" pelo foreignObject).
-export async function exportarSequencia(motor, { t0, t1, fps, OW, OH, base, leiaMe, fontes, aoProgresso = () => {}, cancelado = () => false }) {
-  const st = motor.palco, SW = st.el.clientWidth, SH = st.el.clientHeight;
-  const nF = Math.round((t1 - t0) * fps);
+// Desenha o lettering fotograma a fotograma num canvas transparente (OW×OH) e entrega-o a `usar(canvas, ctx, i)`.
+// Lança SecurityError nos Safari antigos (o canvas fica "manchado" pelo foreignObject). Devolve false se foi cancelado.
+// O motor mede o palco a cada frase. Enquanto se exporta, o palco fica com o tamanho que tinha no início:
+// mudar de passo ou de janela já não altera o tamanho da letra a meio do vídeo.
+export async function percorrer(motor, op, usar) {
+  const el = motor.palco.el, r = el.getBoundingClientRect(), antes = el.getAttribute('style');
+  Object.assign(el.style, { inset: '0 auto auto 0', width: r.width + 'px', height: r.height + 'px' });
+  try { return await fotogramas(motor, op, usar); } finally { if (antes == null) el.removeAttribute('style'); else el.setAttribute('style', antes); }
+}
+async function fotogramas(motor, { t0, t1, fps, OW, OH, fontes, aoProgresso = () => {}, cancelado = () => false }, usar) {
+  const st = motor.palco, SW = st.el.clientWidth, SH = st.el.clientHeight, nF = Math.round((t1 - t0) * fps);
   if (nF < 1) throw new Error('intervalo vazio');
-  const N = Math.max(1, Math.min(16, Math.floor(24e6 / (OW * OH))));
-  const cv = document.createElement('canvas'); cv.width = OW; cv.height = OH; const ctx = cv.getContext('2d');
-  const ser = new XMLSerializer(), ficheiros = [], T0 = performance.now();
+  const cabem = await fotogramasPorImagem(), umAum = cabem < 2; // Safari: um fotograma por imagem, com a escala em CSS
+  const N = Math.max(1, Math.min(cabem, Math.floor(24e6 / (OW * OH))));
+  const cv = document.createElement('canvas'); cv.width = OW; cv.height = OH; const ctx = cv.getContext('2d', { willReadFrequently: true });
+  const ser = new XMLSerializer(), T0 = performance.now();
+  // o WebKit não aumenta o desfoque da sombra com a escala em CSS: aumenta-se aqui, senão a sombra saía mais fina do que no palco
+  const sombras = x => umAum ? x.replace(/drop-shadow\((.*?)([\d.]+)px\)/g, (_, a, d) => `drop-shadow(${a}${(d * OW / SW).toFixed(2)}px)`) : x;
   motor.reiniciar(); if (t0 > 0.05) motor.render(Math.max(0, t0 - 1 / fps)); // a frase que já estava no ecrã entra sem transição
   for (let f0 = 0; f0 < nF; f0 += N) {
-    if (cancelado()) return null;
     const n = Math.min(N, nF - f0); let partes = '';
     for (let j = 0; j < n; j++) {
       motor.render(t0 + (f0 + j) / fps);
-      partes += `<foreignObject x="0" y="${j * SH}" width="${SW}" height="${SH}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${SW}px;height:${SH}px;overflow:hidden">${ser.serializeToString(st.wrap)}</div></foreignObject>`;
+      partes += umAum ? `<foreignObject width="${OW}" height="${OH}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${SW}px;height:${SH}px;overflow:hidden;transform-origin:0 0;transform:scale(${OW / SW},${OH / SH})">${sombras(ser.serializeToString(st.wrap))}</div></foreignObject>`
+        : `<foreignObject x="0" y="${j * SH}" width="${SW}" height="${SH}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${SW}px;height:${SH}px;overflow:hidden">${ser.serializeToString(st.wrap)}</div></foreignObject>`;
     }
+    // preserveAspectRatio="none": sem ele, o arredondamento da altura do palco acumulava-se e o texto descia
+    // uma fração de píxel por fotograma dentro do lote, voltando ao sítio de 16 em 16 imagens
     const css = fontes.dito + (partes.includes('Dito Serif') ? fontes.serif : '') + CSS_PALCO;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${OW}" height="${OH * n}" viewBox="0 0 ${SW} ${SH * n}"><style>${esc(css)}</style>${partes}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${OW}" height="${OH * n}"${umAum ? '' : ` viewBox="0 0 ${SW} ${SH * n}" preserveAspectRatio="none"`}><style>${esc(css)}</style>${partes}</svg>`;
     const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
     for (let j = 0; j < n; j++) {
+      if (cancelado()) return false;
       ctx.clearRect(0, 0, OW, OH); ctx.drawImage(img, 0, j * OH, OW, OH, 0, 0, OW, OH);
-      const b = await new Promise((res, rej) => { try { cv.toBlob(x => x ? res(x) : rej(new Error('imagem vazia')), 'image/png'); } catch (e) { rej(e); } });
-      const u = new Uint8Array(await b.arrayBuffer());
-      ficheiros.push({ nome: `${base}_${fps}fps/${base}_${String(f0 + j).padStart(5, '0')}.png`, bytes: u, crc: crc32(u) });
+      await usar(cv, ctx, f0 + j);
+      const feitos = f0 + j + 1; aoProgresso(feitos, nF, (performance.now() - T0) / 1000 / feitos * (nF - feitos));
     }
-    const feitos = f0 + n, s = (performance.now() - T0) / 1000;
-    aoProgresso(feitos, nF, s / feitos * (nF - feitos));
     await new Promise(r => setTimeout(r, 0));
   }
-  const leia = new TextEncoder().encode(leiaMe(nF));
-  ficheiros.unshift({ nome: `${base}_${fps}fps/LEIA-ME.txt`, bytes: leia });
-  return { zip: zipBlob(ficheiros), n: nF };
+  return true;
+}
+
+// Sequência PNG num .zip. Devolve {ficheiro, n}, ou null se foi cancelada.
+export async function exportarSequencia(motor, op) {
+  const { base, fps, leiaMe } = op, ficheiros = [];
+  const ok = await percorrer(motor, op, async (cv, _, i) => {
+    const b = await new Promise((res, rej) => { try { cv.toBlob(x => x ? res(x) : rej(new Error('imagem vazia')), 'image/png'); } catch (e) { rej(e); } });
+    const u = new Uint8Array(await b.arrayBuffer());
+    ficheiros.push({ nome: `${base}_${fps}fps/${base}_${String(i).padStart(5, '0')}.png`, bytes: u, crc: crc32(u) });
+  });
+  if (!ok) return null;
+  const n = ficheiros.length;
+  ficheiros.unshift({ nome: `${base}_${fps}fps/LEIA-ME.txt`, bytes: new TextEncoder().encode(leiaMe(n)) });
+  return { ficheiro: zipBlob(ficheiros), n };
 }
 
 // Descarregar: no artefacto do Claude pela capacidade "downloads"; fora dele, a descarga normal do browser.

@@ -1,7 +1,6 @@
 // Passo Analisar · o vídeo vira .dialogo.json no próprio browser (modelos do teste de 17 dez, regras do caderno).
 import { CAPACIDADES } from '../capacidades.js';
 import { guardarLocal } from '../historico.js';
-import { lerSom, analisarSom } from '../analise/analisar.js';
 
 const $ = id => document.getElementById(id);
 const min = s => s < 90 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
@@ -23,24 +22,27 @@ export function iniciarAnalisar(app) {
 
   $('an-ir').addEventListener('click', async () => {
     $('an-erro').hidden = true; $('an-ir').disabled = true; $('an-parar').hidden = false; $('an-progresso').hidden = false; $('an-barra').style.width = '0';
-    $('an-etapa').textContent = 'A ler o som do vídeo…'; $('an-descarga').textContent = '';
+    $('an-etapa').textContent = 'A ler o som do vídeo…'; $('an-descarga').textContent = $('an-aviso').textContent = '';
     const t0 = performance.now();
     try {
+      const { lerSom, analisarSom } = await import('../analise/analisar.js'); // só quando é preciso (e o artefacto não o leva)
       som = som && som.nome === app.video.nome ? som : { nome: app.video.nome, ...(await lerSom(app.video.ficheiro)) };
       corrida = analisarSom(som, { vozes: +$('an-vozes').value, idioma: $('an-idioma').value, isolar: $('an-isolar').checked, nome: app.video.nome, modelos: app.fonteModelos }, m => {
         if (m.tipo === 'progresso') {
           $('an-barra').style.width = (100 * m.fracao).toFixed(1) + '%';
           const passou = (performance.now() - t0) / 1000, falta = m.fracao > 0.05 ? passou * (1 - m.fracao) / m.fracao : null;
           $('an-etapa').textContent = `${m.rotulo}…${falta ? ` Falta cerca de ${min(falta)}.` : ''}`;
-        } else if (m.tipo === 'descarga' && m.total) {
-          $('an-descarga').textContent = m.feito < m.total ? `A descarregar os modelos: ${Math.round(m.feito / 1048576)} de ${Math.round(m.total / 1048576)} MB.` : '';
+        } else if (m.tipo === 'aviso') $('an-aviso').textContent = m.texto;
+        else if (m.tipo === 'descarga' && m.total) {
+          $('an-descarga').textContent = m.feito < m.total ? `A carregar os modelos: ${Math.round(m.feito / 1048576)} de ${Math.round(m.total / 1048576)} MB.` : '';
         }
       });
       const d = await corrida.promessa;
       const nome = app.video.nome.replace(/\.[^.]+$/, '') + '.dialogo.json';
       await guardarLocal(chaveAnalise(app.video.nome, d.origem.duracao), d);
       app.abrir(d, nome, { t: 0 });
-      app.mensagem(`Análise feita em ${min((performance.now() - t0) / 1000)}: ${d.frases.length} frases. Guarda o .json em Exportar`);
+      const lingua = { pt: 'português', en: 'inglês', es: 'espanhol', fr: 'francês' }[d.idioma] || d.idioma;
+      app.mensagem(`Análise feita em ${min((performance.now() - t0) / 1000)}: ${d.frases.length} frases${lingua ? `, em ${lingua}${d.origem?.idioma_detetado ? ' (detetado)' : ''}` : ''}. Guarda o .json em Exportar`);
       app.irPasso('corrigir');
     } catch (e) {
       if (e && e.name === 'AbortError') $('an-etapa').textContent = 'Análise cancelada.';

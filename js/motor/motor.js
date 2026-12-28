@@ -112,6 +112,7 @@ function juntarPausas(ps){
        && prev.words.length+p.words.length<=16){
       [prev,p].forEach(q=>{ if(q.momento){ q.words.forEach(w=>{ w.momento=true; w.mtipo=q.mtipo||'forte'; }); q.momento=false; q.mtipo=null; } });
       if(p.words[0] && p.words[0].int<CAPS && p.words[0].raw) p.words[0].text=caseFor(p.words[0].raw, p.words[0].int, false);
+      [prev,p].forEach(q=>q.words.forEach(w=>{ if(!w.emix){ w.emix=mixOf(q); w.emo=q.emo; } }));
       prev.words.push(...p.words); prev.end=p.end;
     } else out.push(p);
   });
@@ -201,7 +202,7 @@ const COR_EMO = { // dL (0–1), dh (graus, + = mais quente), fator de croma
   tristeza:{dL:-.08, dh:-6, c:.75}, medo:{dL:-.06, dh:-4, c:.85}, raiva:{dL:-.04, dh:4, c:1.15}, nojo:{dL:-.04, dh:0, c:.85}
 };
 const COR_LMIN = 0.70;
-const COR = {modo:'voz', unica:'#f3ecdf'};
+const COR = {modo:'voz', tinta:'auto', unica:'#f3ecdf'};
 function oklchHex(L,C,h){
   const a=C*Math.cos(h*Math.PI/180), b=C*Math.sin(h*Math.PI/180);
   const l_=L+0.3963377774*a+0.2158037573*b, m_=L-0.1055613458*a-0.0638541728*b, s_=L-0.0894841775*a-1.2914855480*b;
@@ -223,12 +224,15 @@ function corVoz(v){ // cor base da voz já com o perfil (chips e legenda)
   if(COR.modo==='unica') return COR.unica;
   const b=baseDe(v); return oklchFit(b.L, b.C*cromaPerfil(v), b.h);
 }
+function corDe(p,w,cor){ return w.emix && COR.modo!=='unica' && cor!==COL.cream ? corFrase({...p, mix:w.emix, emo:w.emo}) : cor; }
 function corFrase(p){
   if(COR.modo==='unica') return COR.unica;
   const b=baseDe(p.v), m=mixOf(p); let dL=0, dh=0, cf=0, w=0;
   for(const e in m){ const d=COR_EMO[e]||COR_EMO.neutro; dL+=m[e]*d.dL; dh+=m[e]*d.dh; cf+=m[e]*d.c; w+=m[e]; }
   if(w>0){ dL/=w; dh/=w; cf/=w; } else cf=1;
   const k=Ep(p); // a tinta acompanha o slider de expressividade (0 = cor fixa da voz)
+  // tinta escura: o mesmo matiz, a emoção mexe menos na luminosidade para o contraste se manter
+  if(p.tinta==='escura') return oklchFit(clamp(0.33 + k*dL*0.5, 0.27, 0.38), 0.75*b.C*cromaPerfil(p.v)*(1+k*(cf-1)), b.h + k*dh*quente(b.h));
   const L=Math.max(COR_LMIN, Math.min(0.97, b.L + k*dL));
   const C=b.C*cromaPerfil(p.v)*(1+k*(cf-1));
   return oklchFit(L, C, b.h + k*dh*quente(b.h));
@@ -291,23 +295,29 @@ function letterStyle(p, w, li, mode){
   const aj = AJ(p), e = aj.expressividade*kPerfil(p), eI = e*aj.intensidade, eR = e*aj.ritmo, eE = e*aj.emocao, eM = e*aj.melodia;
   const ri = clamp(0.5 + (w.rel??(w.int-0.5)), 0, 1);
   const poster = mode.id==='cartaz', liq = mode.id==='liquido';
+  // sem raiva, o peso máximo é mais baixo e a força mostra-se sobretudo no tamanho
+  const preto = Math.min(1,1.4*(mixDe(p,w).raiva||0)), topo = lerp(mode.profile&&isSerif(p)?720:800, 1000, preto);
   // cartaz: contraste extremo (fina a black); líquido: sempre cheio, para as letras se poderem fundir
-  let wght = poster ? lerp(430, ri<0.5 ? lerp(160,430,ri*2) : lerp(430,1000,(ri-0.5)*2), eI) : 430 + (ri-0.5)*2*420*eI;
+  let wght = poster ? lerp(430, ri<0.5 ? lerp(160,430,ri*2) : lerp(430,topo,(ri-0.5)*2), eI) : 430 + (ri-0.5)*2*420*eI;
   let wdth = 100 + (0.5-p.rate)*2*50*eR; // v38: largura = ritmo (±50)
   let ANGL = 0, YTUC = 712, YTLC = 514, GRAD = 0, XOPQ = 96, YOPQ = 79, slnt = 0;
   let scaleY = 1; // v38: a intensidade já não mexe na altura (Lupton: um sinal por nível); altura = emoção
   let track = clamp((0.5-p.rate)*0.14*eR, -0.01, 0.12);
   // EMOÇÕES: cada uma é um conjunto de desvios dos eixos; a frase soma-os pesados pela mistura (ex.: 65% raiva + 35% medo)
-  const MX = mixOf(p), A_ = k=>(MX[k]||0)*eE;
+  const MX = mixDe(p,w), A_ = k=>(MX[k]||0)*eE;
   let etrack = 0;
   const serif = !!(mode.profile && isSerif(p)); // o Dito Serif não tem YTUC/YTLC/XOPQ/YOPQ: traduzir
-  let ROND0 = 0, WOBL0 = 0;
-  { const a=A_('alegria');  YTUC += 62*a; YTLC += 90*a; wdth += 15*a; wght += 50*a; etrack += .015*a; if(serif){ wdth += 5*a; ROND0 += 30*a; } }        // abre: alta, larga, arejada
-  { const a=A_('tristeza'); YTUC -= 184*a; YTLC -= 98*a; wght -= 140*a; wdth -= 10*a; ROND0 += 40*a; if(serif){ wdth -= 5*a; } }      // fecha-se e amacia      // fecha-se: baixa, achatada, leve
-  { const a=A_('raiva');    ANGL = 100*Math.min(1,a*1.25); GRAD += 150*a; XOPQ += 79*a; wght += 40*a; etrack -= .02*a; } // angulosa, hastes grossas, apertada
-  { const a=A_('medo');     YOPQ -= 47*a; wght -= 80*a; WOBL0 += 20*a; etrack += (.012 + (rnd(li*7.3+[...w.text].length)-.5)*.04)*a; } // traços finos, espaçamento irregular
-  { const a=A_('surpresa'); wdth += 35*a; YTUC += 60*a; YTLC += 60*a; wght += 40*a; XOPQ -= 25*a; etrack += .04*a; }        // estala aberta: larga e alta
-  { const a=A_('nojo');     wdth -= 40*a; YTLC -= 60*a; XOPQ -= 30*a; wght -= 40*a; etrack += .07*a; } // contraída, letras afastadas
+  let ROND0 = 0, WOBL0 = 0, slnt0 = 0;
+  // 28 dez: receitas mais fortes, cada emoção com um sinal só dela: raiva = cantos, alegria = redonda e dançante, tristeza = baixa e leve,
+  // medo = fina e inclinada, surpresa = larga e aberta, nojo = estreita, de cantos cortados e letras afastadas
+  let WOBLa = 0, rot = 0;
+  { const a=A_('alegria');  YTUC += 62*a; YTLC += 90*a; wdth += 32*a; wght += 90*a; etrack += .03*a; rot = (li%2?1:-1)*(/\p{Lu}{2,}/u.test(w.text)?0.6:1)*(3+2.5*rnd(li*2.7+[...w.text].length))*Math.min(a,1.2); ROND0 += 110*a; WOBLa = 50*a; }
+  { const a=A_('tristeza'); YTUC -= 184*a; YTLC -= 98*a; wght -= 230*a; wdth -= 12*a; ROND0 += 60*a; if(serif) scaleY -= 0.26*Math.min(a,1.2); } // baixa, leve e macia (no Serif, sem eixos de altura, baixa pela escala)
+  { const a=A_('raiva');    ANGL += 125*a; GRAD += 150*a; XOPQ += 79*a; wght += 210*a; wdth += 8*a; etrack -= .02*a; } // angulosa, hastes grossas, apertada
+  { const a=A_('medo');     YOPQ -= 47*a; wght -= 190*a; wdth -= 25*a; slnt0 -= 9*a; WOBL0 += 20*a; etrack += (.012 + (rnd(li*7.3+[...w.text].length)-.5)*.04)*a; } // traços finos, estreita e inclinada, espaçamento irregular
+  { const a=A_('surpresa'); wdth += 85*a; YTUC += 60*a; YTLC += 60*a; wght -= 130*a; XOPQ -= 35*a; if(serif) scaleY += 0.2*Math.min(a,1.2); etrack += .04*a; }        // estala aberta: larga e alta
+  { const a=A_('nojo');     wdth -= 62*a; YTLC -= 60*a; wght += 90*a; ANGL += 90*a; etrack += .07*a; } // contraída, cantos cortados, letras afastadas
+  ANGL = Math.min(100,ANGL);
   if(mode.profile){
     const pf = PROF && PROF[p.v];
     if(pf){ // modo de falar: força habitual -> peso; ritmo habitual -> inclinação; regular = mais contido
@@ -315,20 +325,21 @@ function letterStyle(p, w, li, mode){
     } else if(p.v==='A'){ wdth += 22*e; wght += 70*e; }
     else { wdth -= 22*e; wght -= 70*e; YTUC += 40*e; slnt = -7*e; }
   }
+  slnt = Math.max(-13, slnt+slnt0);
   if(li===w.hold){ wdth = lerp(wdth,151,Math.min(1,e*1.3)); }
   if(poster){ track = clamp(track*0.4 - 0.015*e + etrack, -0.03, 0.08); } // v38: a força já não mexe na largura (largura = ritmo)
   YTLC = clamp(YTLC,416,570);
-  wght = clamp(wght, poster?140:300, 1000); // piso de legibilidade
+  wght = clamp(wght, poster?140:300, lerp(topo+20,1000,preto)); // piso de legibilidade; o preto cheio é só da raiva
   YOPQ = Math.max(YOPQ,50); XOPQ = clamp(XOPQ,40,175); wdth = clamp(wdth,25,151); YTUC = clamp(YTUC,528,760);
   const F = aj.fluidez ?? fluOf(p); // 0–0.2
   // Macio: fluidez + tristeza (a raiva anula). Mão: fluidez + medo, até 20; o vibrato de uma nota segurada pode levar
   // a Mão até 35, só em pesos médios (≥500), onde não parte hastes (decisão do Luís, 2 dez)
-  const ROND = clamp(100*F + ROND0, 0, 100)*(1-A_('raiva'));
-  let WOBL = clamp(100*F + WOBL0, 0, 20);
+  const ROND = clamp(100*F + ROND0, 0, 100)*Math.max(0,1-A_('raiva')-A_('nojo'));
+  let WOBL = clamp(100*F + WOBL0 + WOBLa, 0, WOBLa>0 && wght>=500 ? 35 : 20)*Math.max(0,1-A_('raiva')-A_('nojo')); // a regra de 2 dez também vale para a alegria
   const vt = w.src && w.src.medidas ? +w.src.medidas.variacao_tom_st : NaN, dur = w.end-w.start;
   if(isFinite(vt) && dur>=0.45){ const vib = clamp((vt-4)/6,0,1)*clamp((dur-0.45)/0.5,0,1)*eM; WOBL = Math.max(WOBL, vib*(wght>=500?35:20)); }
   const ax={wght,wdth,YTUC,YTLC,GRAD,XOPQ,YOPQ,slnt,ANGL,ROND,WOBL,serif};
-  return {ax, fvs:fvsOf(ax), scaleY:clamp(scaleY,.6,1.45), track, cap:serif?0.7:YTUC/1000, serif};
+  return {ax, fvs:fvsOf(ax), scaleY:clamp(scaleY,.6,1.45), track, cap:serif?0.7:YTUC/1000, serif, rot};
 }
 function fvsOf(a){
   if(a.serif){ // Dito Serif: wdth 50–150, wght 100–900, GRAD −50..100 (os outros eixos não existem)
@@ -360,7 +371,7 @@ function legib(ax, fs, SW){
   return o; }
 // tinta real de cada letra acima/abaixo da linha de base (em), para as linhas não se tocarem
 function inkEm(ch, ax){
-  let up, dn=0;
+  let up, dn=0; if(ax.serif) ax={...ax, YTUC:710, YTLC:560};
   if(/[ÀÁÂÃÄÈÉÊÌÍÎÒÓÔÕÚÙÛÑ]/.test(ch)) up=ax.YTUC/1000+0.23;
   else if(/[A-Z0-9?!%&@#ÇßÆŒ]/.test(ch)) up=ax.YTUC/1000+0.01;
   else if(/[àáâãäèéêìíîòóôõúùûñ]/.test(ch)) up=ax.YTLC/1000+0.24;
@@ -369,7 +380,7 @@ function inkEm(ch, ax){
   else if(/[.,;:…_]/.test(ch)) up=/[:;]/.test(ch)?ax.YTLC/1000:0.12;
   else if(/[-–—~+=*]/.test(ch)) up=0.45;
   else up=ax.YTLC/1000+0.01;
-  if(/[gjpqyç]/.test(ch)) dn=0.25; else if(/[,;(){}\[\]Ç]/.test(ch)) dn=0.15;
+  if(/[gjpqyçQ]/.test(ch)) dn=0.25; else if(/[,;(){}\[\]Ç]/.test(ch)) dn=0.15;
   return [up, dn]; }
 // depois de dispor as linhas: (1) afastar só onde a tinta de duas linhas se tocaria; (2) se o bloco sair do palco, encolhê-lo e trazê-lo para dentro
 // coluna da posição: l = encostada à esquerda, c = centrada, r = encostada à direita
@@ -380,23 +391,69 @@ function alinhar(div, anchor, SW, pad){
 }
 function settleLines(st, lines, anchor, SW, SH, p){
   const sr=st.el.getBoundingClientRect();
-  const ink=L=>{ const bl=parseFloat(L.div.style.top)+L.h; return L.ls.filter(o=>o.el.textContent.trim()).map(o=>{ const r=o.el.getBoundingClientRect(), [u,d]=inkEm(o.el.textContent,o.ax);
-    return {x0:r.left-sr.left, x1:r.right-sr.left, y0:bl-o.fs*o.scaleY*u, y1:bl+o.fs*o.scaleY*d, fs:o.fs}; }); };
+  const ink=L=>{ const bl=parseFloat(L.div.style.top)+L.h; return L.ls.filter(o=>o.el.textContent.trim()).map(o=>{ const r=o.el.getBoundingClientRect(), [u,d]=inkEm(o.el.textContent,o.ax), [ya,yb]=p?percursoY(st,p,o):[0,0];
+    return {x0:r.left-sr.left, x1:r.right-sr.left, y0:bl-o.fs*o.scaleY*u+ya, y1:bl+o.fs*o.scaleY*d+yb, fs:o.fs}; }); };
   let moved=0;
   for(let i=1;i<lines.length;i++){
     const A=ink(lines[i-1]), B=ink(lines[i]); let need=0;
-    A.forEach(a=>B.forEach(b=>{ if(Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>1) need=Math.max(need, a.y1-b.y0 + 0.06*Math.max(a.fs,b.fs) + (p?0.08*(mixOf(p).tristeza||0)*Math.abs(a.fs-b.fs) + (0.06*((mixOf(p).alegria||0)+(mixOf(p).medo||0)) + 0.14*(mixOf(p).surpresa||0))*Math.max(a.fs,b.fs)*Ep(p):0)); }));
+    A.forEach(a=>B.forEach(b=>{ if(Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>1) need=Math.max(need, a.y1-b.y0 + 0.08*Math.max(a.fs,b.fs)); }));
     if(need>0){ moved+=need; for(let j=i;j<lines.length;j++) lines[j].div.style.top=(parseFloat(lines[j].div.style.top)+need)+'px'; }
   }
   if(moved && anchor[0]!=='t'){ const up=anchor[0]==='m'?moved/2:moved; lines.forEach(L=>{ L.div.style.top=(parseFloat(L.div.style.top)-up)+'px'; }); }
   const all=lines.flatMap(ink); if(!all.length) return;
   const x0=Math.min(...all.map(b=>b.x0)), x1=Math.max(...all.map(b=>b.x1)), y0=Math.min(...all.map(b=>b.y0)), y1=Math.max(...all.map(b=>b.y1));
-  const MXp=p?mixOf(p):{}, fsM=Math.max(...lines.flatMap(L=>L.ls.map(o=>o.fs))), fill=p&&p.momento&&!isCalm(p);
-  const U_=stU(SW,SH); const mB=U_*0.045 + fsM*Ep(p)*((MXp.tristeza||0)*(fill?0.06:0.2)), mT=U_*0.045 + fsM*Ep(p)*((MXp.surpresa||0)*(fill?0.05:0.13)+(MXp.alegria||0)*0.12);
+  
+  const U_=stU(SW,SH); const mB=U_*0.045, mT=mB; // o movimento já conta em y0 e y1
   const m=U_*0.045, k=Math.min(1,(SW-2*m)/(x1-x0),(SH-mT-mB)/(y1-y0));
   const nx=clamp(k*x0, m, SW-m-k*(x1-x0)), ny=clamp(k*y0, mT, SH-mB-k*(y1-y0));
   const dx=nx-k*x0, dy=ny-k*y0;
   if(k<0.999 || Math.abs(dx)>0.5 || Math.abs(dy)>0.5){ st.block.style.transformOrigin='0 0'; st.block.style.transform=`translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px) scale(${k.toFixed(4)})`; }
+}
+
+// ---------- Depois da v40 (28 dez) ----------
+// 1. Hierarquia: o que é dito com mais força nunca fica mais pequeno do que o que é dito com menos.
+// Uma linha larga de mais condensa primeiro a letra (eixo wdth, até 60) e só depois encolhe.
+const WDTH_MIN=60, larguraMin=(p,w)=>WDTH_MIN+28*Math.min(1,mixDe(p,w).surpresa||0); // a surpresa continua larga e perde antes no corpo
+function condensar(p, L, lim){
+  const w0=L.ls.map(o=>o.ax.wdth), wm=L.ls.map(o=>larguraMin(p,o.w));
+  const por=q=>{ L.ls.forEach((o,i)=>{ o.ax=o.ax0={...o.ax, wdth: w0[i]<=wm[i] ? w0[i] : lerp(w0[i],wm[i],q)}; o.el.style.fontVariationSettings=fvsOf(o.ax); }); return L.div.getBoundingClientRect().width; };
+  if(por(1)<=lim){ let lo=0, hi=1; for(let k=0;k<7;k++){ const q=(lo+hi)/2; if(por(q)<=lim) hi=q; else lo=q; } por(hi); }
+  L.w=L.div.getBoundingClientRect().width;
+}
+// Se mesmo assim uma palavra forte ficou menor do que uma mais fraca, a mais fraca desce até 90% do tamanho da forte.
+// Diferenças de força até 0,05 não contam; os momentos calmos são destacados de propósito e ficam de fora.
+function hierarquia(p, lines){
+  if(isCalm(p)) return;
+  const ws=lines.flatMap(L=>L.wl.map(x=>({x, w:x.w, ls:L.ls.filter(o=>o.w===x.w)}))).filter(e=>e.ls.length && !(e.w.momento && e.w.mtipo==='calmo'));
+  ws.forEach(e=>{ e.f=e.w.int+(e.w.momento?2:0); e.fs=e.ls[0].fs; });
+  ws.sort((a,b)=>b.f-a.f);
+  ws.forEach((q,i)=>{
+    let max=Infinity; for(let j=0;j<i;j++){ const d=q.f, l=ws[j], dif=l.f-d; if(dif>0.05 && q.fs>l.fs) max=Math.min(max, l.fs*lerp(1,0.9,clamp((dif-0.05)/0.15,0,1))); }
+    if(max>=q.fs) return;
+    const k=max/q.fs; q.fs=max; q.ls.forEach(o=>{ o.fs*=k; o.el.style.fontSize=o.fs+'px'; });
+    if(q.x.gap){ q.x.gap.fs*=k; q.x.gap.el.style.fontSize=q.x.gap.fs+'px'; }
+  });
+}
+// 2. As linhas não se tocam: o movimento vertical de cada letra (tom, emoção, onda) conta para o espaço entre linhas.
+// Devolve o ponto mais alto e o mais baixo a que a letra vai, em px a partir da linha de base.
+function melDe(p,o){ const md=o.w.src&&o.w.src.medidas, hz=md?+md.tom_hz:0, ref=PROF&&PROF[p.v]?PROF[p.v].tomHz:null;
+  return hz>0 && ref>0 ? clamp(12*Math.log2(hz/ref)/6,-1,1) : 0; }
+// Numa frase que junta duas falas da mesma voz (juntarPausas), cada palavra guarda a emoção da sua fala.
+function mixDe(p,w){ return (w&&w.emix) || mixOf(p); }
+function picoSurpresa(p){ let k=-1; p.words.forEach((w,i)=>{ if(mixDe(p,w).surpresa && (k<0 || w.int>p.words[k].int)) k=i; }); return k; }
+// tristeza: cada palavra descai para o fim (até 11% do corpo)
+function descai(o){ const n=[...o.w.text].length; return n>2 ? 0.11*Math.pow((o.li||0)/(n-1),1.6) : 0; }
+function percursoY(st,p,o){
+  const MX=mixDe(p,o.w), W=k=>MX[k]||0, calmP=isCalm(p), fillP=p.momento&&!calmP, u=o.fs*Ep(p), wi=p.words.indexOf(o.w), wC=o.w.momento&&o.w.mtipo==='calmo'&&!fillP;
+  let fixo=0, sobe=0, desce=0;
+  if(W('alegria')){ fixo+=((rnd(o.i*3.1)-.5)*0.07-Math.min(wi*0.02,0.08))*W('alegria'); sobe+=0.17*W('alegria'); desce+=0.03*W('alegria'); }
+  if(W('tristeza')){ fixo+=(fillP?0:Math.min(wi*0.035,0.14))*W('tristeza') + descai(o)*W('tristeza'); desce+=0.06*W('tristeza'); }
+  if(W('medo')) fixo+=(rnd(o.i*5.7)-.5)*0.05*W('medo');
+  if(W('surpresa')){ const pk=picoSurpresa(p); sobe+=(0.05+(wi===pk&&!fillP?0.13:0))*W('surpresa'); }
+  const mel=melDe(p,o); if(mel>0) sobe+=0.1*mel; else desce-=0.04*mel;
+  if(wC) sobe+=0.03;
+  if(st.mode.wave && !calmP && !wC){ const a=0.018*(1+0.5*W('alegria')-0.3*W('tristeza')-0.3*W('nojo'))*(0.6+2*fluOf(p)); sobe+=a; desce+=a; }
+  return [(Math.min(0,fixo)-sobe)*u, (Math.max(0,fixo)+desce)*u]; // enquanto a palavra entra, o desvio fixo ainda não conta
 }
 
 function breakLines(words){
@@ -466,7 +523,21 @@ function renderChips(){}
 setProfiles(); // perfis pelo modo de falar também na cena de exemplo
 // um momento só toma conta do ecrã se for dito com força; um momento calmo fica no tamanho normal
 // momento forte enche o ecrã; momento calmo esvazia-o (pequeno, leve); ambos ficam na posição de quem fala
-function layout(st, p){ return (p.momento && !isCalm(p)) ? layoutFill(st,p) : layoutSpeech(st,p); }
+function layout(st, p){ p.tinta=COR.tinta==='escura'?'escura':null; if(p.momento && !isCalm(p)) layoutFill(st,p); else layoutSpeech(st,p); tintar(st,p); }
+// Decide a tinta com as linhas já no sítio. Sem resposta (vídeo por ver, ou nenhum), fica a clara.
+function tintar(st, p){
+  if(COR.modo==='unica' || COR.tinta!=='auto' || !opcoes.tintaDe || !st.mode.color || !st.letters.length) return;
+  const divs=[...new Set(st.letters.map(o=>o.el.parentNode))], sr=st.el.getBoundingClientRect();
+  const caixas=divs.map(d=>{ const r=d.getBoundingClientRect(); return {x:(r.left-sr.left)/sr.width, y:(r.top-sr.top)/sr.height, w:r.width/sr.width, h:r.height/sr.height}; });
+  const r=opcoes.tintaDe({p, caixas, clara:corFrase({...p,tinta:null}), escura:corFrase({...p,tinta:'escura'})})||{}, tinta=r.escura?'escura':null;
+  // a sombra é do bloco inteiro: letra a letra, a de uma caía em cima da anterior
+  const u=stU(sr.width,sr.height), S=r.sombra||0, sb=(raio,a)=>`drop-shadow(0 0 ${(u*raio).toFixed(2)}px rgba(12,10,8,${(a*S).toFixed(2)}))`;
+  st.block.style.filter = S ? [sb(0.004,0.95), sb(0.008,0.85), sb(0.025,0.6)].join(' ') : '';
+  if(tinta===p.tinta) return;
+  p.tinta=tinta; const cor=corFrase(p);
+  divs.forEach(d=>{ d.style.color=cor; });
+  st.letters.forEach(o=>{ o.col=corDe(p,o.w,cor); o.el.style.color=o.col===cor?'':o.col; });
+}
 
 // Falas normais: o tamanho vem da voz. Tamanho de leitura fixo; cada palavra cresce ou encolhe
 // conforme está acima ou abaixo da média da sua voz. A caixa é só um limite (encolhe, nunca estica).
@@ -521,7 +592,7 @@ function layoutSpeech(st, p, rs=1){
       const s=letterStyle(p,w,li,mode);
       if(calm){ s.ax={...s.ax, wght:lerp(360,240,Ep(p)), wdth:clamp(s.ax.wdth+45*Ep(p),25,151), GRAD:0, ANGL:0, ROND:Math.max(s.ax.ROND,40*Ep(p))}; s.track=0.06*Ep(p); s.scaleY=1; }
       // Lupton: não deformar a letra. Nada de escala vertical nas falas; a altura vem dos eixos desenhados (YTUC/YTLC)
-      { const st0=s.scaleY; s.scaleY=1; if(st0>1) s.ax={...s.ax, YTUC:clamp(s.ax.YTUC+(st0-1)*160,528,760), YTLC:clamp(s.ax.YTLC+(st0-1)*120,416,570)};
+      { const st0=s.scaleY; s.scaleY=s.serif?Math.min(1.2,st0):1; if(st0>1) s.ax={...s.ax, YTUC:clamp(s.ax.YTUC+(st0-1)*160,528,760), YTLC:clamp(s.ax.YTLC+(st0-1)*120,416,570)};
         else if(st0<1) s.ax={...s.ax, YTUC:clamp(s.ax.YTUC-(1-st0)*300,528,760), YTLC:clamp(s.ax.YTLC-(1-st0)*200,416,570)}; s.cap=s.serif?s.cap:s.ax.YTUC/1000; }
       // Lupton: não espaçar minúsculas (desfaz a forma da palavra); só as maiúsculas podem abrir
       if(!/\p{Lu}{2,}/u.test(w.text)) s.track=Math.min(s.track,0.02);
@@ -537,8 +608,9 @@ function layoutSpeech(st, p, rs=1){
       sp.style.marginBottom = -(1-B_)+'em';
       sp.style.transformOrigin = `50% ${B_*100}%`;
       sp.style.opacity=0;
+      if(s.rot && !calm && !momC(w)) sp.style.rotate=s.rot.toFixed(2)+'deg'; const cp=corDe(p,w,color); if(cp!==color) sp.style.color=cp;
       cur.div.appendChild(sp);
-      cur.ls.push({el:sp, li, w, start:w.start+li*stgW(w,stagger), scaleY:s.scaleY, ax:s.ax, ax0:s.ax, track:s.track, lsp:0, col:color, fs, cap:s.cap});
+      cur.ls.push({el:sp, li, w, start:w.start+li*stgW(w,stagger), scaleY:s.scaleY, ax:s.ax, ax0:s.ax, track:s.track, lsp:0, col:cp, fs, cap:s.cap});
     });
     // o espaço entre palavras tem de ser claramente maior do que o espaço entre letras (senão "Eusaísóum")
     if(g){ const tr=Math.max(0,...cur.ls.slice(n0).map(o=>o.track)); g.style.width=`${(0.22+1.6*tr).toFixed(3)}em`; }
@@ -575,9 +647,13 @@ function layoutSpeech(st, p, rs=1){
     return [tw,th]; };
   let [tw,th]=measure();
   // uma palavra sozinha mais larga do que a caixa encolhe só a sua linha (não arrasta a frase toda para um tamanho ilegível)
-  lines.forEach(L=>{ if(L.w>Wmax){ const f=Wmax/L.w; L.ls.forEach(o=>{ o.fs*=f; o.el.style.fontSize=o.fs+'px'; }); L.gaps.forEach(G=>{ G.fs*=f; G.el.style.fontSize=G.fs+'px'; }); } });
+  // a linha da palavra mais forte pode usar a largura toda da caixa
+  const topo=Math.max(...p.words.map(w=>w.int));
+  lines.forEach(L=>{ L.lim=L.wl.some(x=>x.w.int===topo) ? Math.min(W,H*1.25) : Wmax; if(L.w>L.lim) condensar(p, L, L.lim); });
+  lines.forEach(L=>{ if(L.w>L.lim){ const f=L.lim/L.w; L.ls.forEach(o=>{ o.fs*=f; o.el.style.fontSize=o.fs+'px'; }); L.gaps.forEach(G=>{ G.fs*=f; G.el.style.fontSize=G.fs+'px'; }); } });
   [tw,th]=measure();
-  const k=Math.min(1, Wmax/tw, Hmax/th);
+  if(SUS<=0.5){ hierarquia(p, lines); [tw,th]=measure(); }
+  const k=Math.min(1, ...lines.map(L=>L.lim/L.w), Hmax/th);
   // a frase não cabe na altura e o bloco ficou uma coluna estreita (uma palavra por linha): voltar a partir as linhas com letra mais pequena
   if(k<0.85 && tw*k < Wmax*0.75 && rs>0.35) return layoutSpeech(st, p, rs*Math.max(0.6, Math.sqrt(k)));
   if(k<1){
@@ -651,9 +727,10 @@ function layoutFill(st, p){
         sp.style.marginBottom = -(1-B_)+'em';
         sp.style.transformOrigin = `50% ${B_*100}%`;
         sp.style.opacity=0;
+        const cp=corDe(p,w,color); if(cp!==color) sp.style.color=cp;
         div.appendChild(sp);
         maxS=Math.max(maxS,s.scaleY); maxCap=Math.max(maxCap,s.cap);
-        ls.push({el:sp, i:st.letters.length+ls.length, li, w, start:w.start+li*stgW(w,stagger), scaleY:s.scaleY, ax:s.ax, col:color});
+        ls.push({el:sp, i:st.letters.length+ls.length, li, w, start:w.start+li*stgW(w,stagger), scaleY:s.scaleY, ax:s.ax, col:cp});
       });
     });
     block.appendChild(div);
@@ -837,7 +914,7 @@ function render(tt){
           el.style.transform=`translate(${(o.morph.dx*(1-g2)).toFixed(2)}px,${(o.morph.dy*(1-g2)).toFixed(2)}px) scale(1,${o.scaleY.toFixed(3)})`;
           continue;
         }
-        s=Math.max(s,3); el.style.color='';
+        s=Math.max(s,3); el.style.color=o.col;
       }
       if(s<0){ el.style.opacity=0; continue; }
       const pv = o.prev;
@@ -846,8 +923,8 @@ function render(tt){
       if(poster){
         // CARTAZ: a letra desdobra-se a partir da anterior (estreita → largura certa) e assenta com um ressalto curto.
         const calmP = isCalm(p);
-        const MX = mixOf(p), W = k=>(MX[k]||0), fillP = p.momento && !calmP;
-        const dom = Object.keys(MX).reduce((a,k)=>MX[k]>(MX[a]||0)?k:a, p.emo);
+        const MX = mixDe(p,o.w), W = k=>(MX[k]||0), fillP = p.momento && !calmP;
+        const dom = Object.keys(MX).reduce((a,k)=>MX[k]>(MX[a]||0)?k:a, o.w.emo||p.emo);
         let BD = calmP ? 0.35 : lerp(0.3,0.13,p.rate)*(1 + 0.6*W('tristeza') + 0.4*W('medo'));
         if(!calmP){ BD = lerp(BD, 0.07, W('raiva')); BD = lerp(BD, 0.1, W('surpresa')); }
         const wC = o.w.momento && o.w.mtipo==='calmo' && !fillP, wF = o.w.momento && o.w.mtipo!=='calmo' && !fillP;
@@ -874,17 +951,16 @@ function render(tt){
           if(o.wi==null) o.wi=p.words.indexOf(o.w);
           if(W('alegria')){ const h=clamp(idle/0.32,0,1), a=fs*m*W('alegria'); ty -= Math.sin(h*Math.PI)*0.14*a; // um salto, não um saltitar sem fim
             ty += (rnd(i*3.1)-.5)*0.07*a - Math.min(o.wi*0.02,0.08)*a; } // linha de base brincalhona que sobe palavra a palavra
-          if(W('tristeza')){ ty += (Math.min(idle*0.03,0.06) + (fillP?0:Math.min(o.wi*0.035,0.14)))*fs*m*W('tristeza'); } // afunda e a linha de base desce palavra a palavra
+          if(W('tristeza')){ ty += (Math.min(idle*0.03,0.06) + (fillP?0:Math.min(o.wi*0.035,0.14)) + (fillP?0:descai(o)*Math.min(1,idle/0.4)))*fs*m*W('tristeza'); } // afunda e a linha de base desce palavra a palavra
           if(W('raiva') && o.w.int>0.6){ const k=0.035*fs*m*W('raiva')*Math.max(0,1-idle/0.22); tx+=Math.sin(tt*90+i*7)*k; } // tremor só nas palavras fortes
           if(W('medo')){ a = {...a, slnt: a.slnt - (0.5+0.5*Math.sin(tt*2.2+o.wi*1.3))*8*m*W('medo')}; /* inclinação desenhada (slnt), igual em toda a palavra */ ty += (rnd(i*5.7)-.5)*0.05*fs*m*W('medo'); } // inclinação instável e letras desalinhadas
-          if(W('surpresa')){ if(p._pk==null) p._pk=p.words.reduce((a,w,k)=>w.int>p.words[a].int?k:a,0);
+          if(W('surpresa')){ if(p._pk==null) p._pk=picoSurpresa(p);
             const r=Math.min(1,idle/0.25)*m*W('surpresa'); ty -= 0.05*fs*r; if(o.wi===p._pk && !fillP){ ty -= 0.08*fs*r; sc *= 1+0.06*r; } } // a frase sobe; a palavra mais forte salta e fica suspensa
           if(W('nojo')){ // recua: inclina para trás e as letras afastam-se do centro da palavra
             if(o.wcx==null){ const ws2=st.letters.filter(x=>x.w===o.w); const x0=Math.min(...ws2.map(x=>x.cx)), x1=Math.max(...ws2.map(x=>x.cx)); o.wcx=(x0+x1)/2; o.whw=Math.max(1,(x1-x0)/2); }
             const r=Math.min(1,idle/0.4)*m*W('nojo'); tx += clamp((o.cx-o.wcx)/o.whw,-1,1)*0.05*fs*r; }
         }
-        if(o.mel==null){ const md=o.w.src&&o.w.src.medidas, hz=md?+md.tom_hz:0, ref=PROF&&PROF[p.v]?PROF[p.v].tomHz:null;
-          o.mel = hz>0 && ref>0 ? clamp(12*Math.log2(hz/ref)/6,-1,1) : 0; }
+        if(o.mel==null) o.mel=melDe(p,o);
         ty -= o.mel*(o.mel>0?0.1:0.04)*fs*m*Math.min(1,Math.max(0,ws+0.05)/0.25); // v38: melodia = linha de base: agudo sobe até 10% do corpo, grave desce só até 4% (mais do que isso, a descendente tocava na linha de baixo)
         if(wC && !reduce){ ty -= 0.03*fs*m*Math.sin(Math.min(1,idle/1.2)*Math.PI/2); } // calmo: fica suspenso, sobe um pouco
         if(st.mode.wave && !reduce && !calmP && !wC){
@@ -927,7 +1003,8 @@ return {
   definirAjustes(fn){ ajusteDe=fn; reiniciar(); },
   definirMovimentoReduzido(sim){ reduce=!!sim; },
   get movimentoReduzido(){ return reduce; },
-  definirCor(c){ COR.modo=c.modo||'voz'; if(c.unica) COR.unica=c.unica; reiniciar(); },
+  repintar(){ stages.forEach(st=>{ if(st.cur>=0) tintar(st,phrases[st.cur]); }); }, // o vídeo por trás já foi visto, ou mudou
+  definirCor(c){ COR.modo=c.modo||'voz'; COR.tinta=c.tinta||'auto'; if(c.unica) COR.unica=c.unica; reiniciar(); },
   duracao(){ return TOTAL; },
   fraseEm(t){ const i=phraseAt(t); return i>=0 ? (phrases[i].src||{}).id ?? null : null; },
   get frases(){ return phrases; },

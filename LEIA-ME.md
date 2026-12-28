@@ -1,5 +1,7 @@
 # Visualizador de Diálogo · app
 
+No ar: https://luispfp07.github.io/visualizador-dialogo/ (GitHub Pages, branch main). Para usar no computador sem o site: COMO-ABRIR.txt (servidor.py).
+
 Parte A (sem análise) como artefacto: https://claude.ai/artifact/MdyyiSyhSfMKzxxGTRj6bM (17 dez; a v40 não foi tocada).
 Parte B (botão Analisar, no browser) só funciona num endereço próprio (GitHub Pages): o artefacto não deixa descarregar modelos.
 Plano: ../plano/2026-12-17-plano-app.md · Sistema: ../sistema/tokens.css
@@ -27,3 +29,8 @@ Mesma sequência da célula 4 do caderno, sem servidor: Demucs htdemucs (ONNX) �
 
 ## Licenças do que vai em vendor/
 transformers.js (Apache-2.0), onnxruntime-web (MIT), Pyodide e numpy (MPL-2.0 / BSD), coi-serviceworker (MIT). Modelos: Demucs (MIT), pyannote segmentation (MIT), WeSpeaker (Apache-2.0), Whisper (MIT), emotion2vec+ (licença do modelo FunASR), DistilRoBERTa emoção (Apache-2.0). Fontes Dito: OFL.
+
+## Versão de 28 dez à noite (melhorada pelo Luís fora desta cópia)
+Novo: exportar .mov ProRes 4444 com alfa (js/exportar/prores.js, codificador em JS) e .mp4 com som; tinta clara/escura; legendas .srt/.vtt como entrada; linha do tempo; cena de exemplo própria (exemplos/pasteis.dialogo.json); motor com receitas de emoção mais fortes, hierarquia por força e linhas que não se tocam (já não é a v40).
+Juntado aqui: a língua é detetada sozinha por defeito (Whisper, só entre pt/en/es/fr; fica em origem.idioma_detetado).
+Testes: `node --test` passa; testes/browser/fluxo.mjs e paridade.mjs foram escritos para a interface e o motor anteriores e precisam de ser refeitos (o motor deixou de ser igual à v40 de propósito).

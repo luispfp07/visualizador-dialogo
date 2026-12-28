@@ -3,7 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Visualizador de Diálogo</title>
+<title>Visualizador de Diálogo · a fala de um vídeo em letra animada</title>
+<meta name="description" content="Transforma a fala de um vídeo em lettering animado: cada palavra ganha a força, o ritmo e a emoção com que foi dita. Transcreve, corrige, ajusta e exporta, tudo no browser.">
+<meta name="theme-color" content="#1d1d1b">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_PT">
+<meta property="og:title" content="Visualizador de Diálogo">
+<meta property="og:description" content="A letra diz como a frase foi dita. Transforma a fala de um vídeo em lettering animado, no browser.">
+<meta property="og:url" content="https://luispfp07.github.io/visualizador-dialogo/">
+<meta property="og:image" content="https://luispfp07.github.io/visualizador-dialogo/partilha.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fontes/atkinson.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fontes/Dito-sub.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="claude:search" content="App para transformar a fala de uma cena de vídeo em lettering animado com uma fonte variável. Carrega-se o vídeo e o ficheiro de diálogo, corrige-se a transcrição como numa prova de gráfica, afina-se a expressividade com sliders em forma de espécime tipográfico e exporta-se uma camada transparente. Ecrã dividido: papel claro com o texto à esquerda, painel escuro com o vídeo à direita.">
 <script src="js/isolar.js"></script>
 <link rel="stylesheet" href="css/tokens.css">
@@ -23,6 +35,11 @@
   <symbol id="i-apagar" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-momento" viewBox="0 0 20 20"><path d="M10 3.5l1.9 4.1 4.5.5-3.4 3 1 4.4L10 13.2l-4 2.3 1-4.4-3.4-3 4.5-.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
   <symbol id="i-repor" viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5M4 3.5V7h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ecra" viewBox="0 0 20 20"><path d="M7 3.5H3.5V7M13 3.5h3.5V7M7 16.5H3.5V13M13 16.5h3.5V13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ajuda" viewBox="0 0 20 20"><rect x="2.5" y="5" width="15" height="10.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 8h.01M8.5 8h.01M11.5 8h.01M14.5 8h.01M5.5 10.6h.01M14.5 10.6h.01M7.8 12.6h4.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-certo" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 20 20"><path d="M4 10h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
 </svg>
 
 <main class="app" id="app">
@@ -39,20 +56,26 @@
       <div class="historico">
         <button type="button" class="icone" id="desfazer" disabled aria-label="Desfazer" title="Desfazer (Ctrl+Z)"><svg><use href="#i-desfazer"/></svg></button>
         <button type="button" class="icone" id="refazer" disabled aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)"><svg><use href="#i-refazer"/></svg></button>
+        <button type="button" class="icone" id="ver-atalhos" aria-label="Atalhos de teclado" title="Atalhos de teclado (?)"><svg><use href="#i-ajuda"/></svg></button>
       </div>
     </header>
+    <div class="exp-flutuante" id="exp-flutuante" role="group" aria-label="Exportação em curso" hidden>
+      <span id="exp-flutuante-txt">A exportar…</span>
+      <a href="#exportar">Ver</a><button type="button" class="botao-texto" id="exp-flutuante-parar">Cancelar</button>
+    </div>
     <p class="aviso-acao" id="mensagem" role="status" aria-live="polite"></p>
 
     <!-- CARREGAR -->
     <div class="ecra" id="ecra-carregar">
       <div class="carregar">
-        <h1>Começa por carregar a cena</h1>
-        <p class="lede">O vídeo dá o som e a imagem de fundo. O ficheiro de diálogo (.json) traz o texto, as vozes e as medidas da análise.</p>
+        <h1 class="titulo-letra">A <span class="tl-letra">letra</span> diz<br><span class="tl-como">como a frase</span><br><span class="tl-foi">foi</span> <span class="tl-dita">dita</span></h1>
+        <p class="lede" id="lede">Escolhe um vídeo com fala. A app transcreve-o, descobre quem fala e desenha cada palavra com a força, o ritmo e a emoção da voz.</p>
         <div class="zona" id="zona">
-          <label class="botao-ficheiro"><span>Escolher vídeo</span><input type="file" id="f-video" accept="video/*,audio/*"></label>
-          <label class="botao-ficheiro"><span>Escolher ficheiro de diálogo</span><input type="file" id="f-json" accept=".json,application/json"></label>
-          <p class="zona-dica">Também podes largar os dois ficheiros aqui.</p>
+          <label class="botao-ficheiro forte"><span>Escolher vídeo</span><input type="file" id="f-video" accept="video/*,audio/*"></label>
+          <label class="botao-ficheiro"><span>Escolher texto</span><input type="file" id="f-json" accept=".json,application/json,.srt,.vtt,text/vtt"></label>
+          <p class="zona-dica">Ou larga os ficheiros em qualquer sítio da página. O texto é opcional: legendas (.srt, .vtt) ou um .dialogo.json já analisado.</p>
           <ul class="carregados" id="carregados"></ul>
+          <p class="zona-dica" id="nota-legendas" hidden></p>
         </div>
         <div class="retomar" id="retomar" hidden>
           <p id="retomar-texto"></p>
@@ -60,10 +83,15 @@
           <button type="button" class="botao-texto" id="retomar-nao">Abrir o ficheiro sem elas</button>
         </div>
         <p class="erro" id="erro-carregar" role="alert" hidden></p>
-        <div class="acoes-carregar">
+        <div class="acoes-carregar" id="acoes-carregar" hidden>
           <button type="button" class="botao principal" id="continuar" disabled>Continuar para a correção</button>
-          <button type="button" class="botao-texto" id="exemplo">Experimentar com a cena de exemplo (Hereditary, sem vídeo)</button>
         </div>
+        <section class="recentes" id="recentes" aria-labelledby="t-recentes" hidden>
+          <h2 id="t-recentes">Continuar onde ficaste</h2>
+          <ul id="lista-recentes"></ul>
+        </section>
+        <p class="sem-video" id="sem-video">Sem vídeo à mão? <button type="button" class="botao-texto" id="exemplo">Abre a cena de exemplo</button></p>
+        <p class="nota" id="nota-privada">O vídeo não sai deste computador. Na primeira análise, o browser descarrega cerca de 1,2 GB de modelos e guarda-os para as próximas.</p>
       </div>
     </div>
 
@@ -76,7 +104,7 @@
           <label class="campo">Quantas pessoas falam
             <select id="an-vozes"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
           <label class="campo">Língua
-            <select id="an-idioma"><option value="en">Inglês</option><option value="pt">Português</option></select></label>
+            <select id="an-idioma"><option value="auto" selected>Detetar sozinha</option><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="fr">Francês</option></select></label>
           <label class="campo-caixa"><input type="checkbox" id="an-isolar" checked> Separar a voz da música e dos ruídos <span class="nota">(mais lento; desliga só se a cena não tiver música)</span></label>
         </div>
         <p class="nota" id="an-info"></p>
@@ -88,6 +116,7 @@
         <div class="progresso" id="an-progresso" hidden><div id="an-barra"></div></div>
         <p class="nota" id="an-etapa" role="status" aria-live="polite"></p>
         <p class="nota" id="an-descarga"></p>
+        <p class="nota" id="an-aviso" role="status"></p>
       </div>
     </div>
 
@@ -99,45 +128,80 @@
           <button type="button" class="seg" id="ver-todas" aria-pressed="true">Todas as frases</button>
           <button type="button" class="seg" id="ver-duvidas" aria-pressed="false">Só dúvidas <b id="n-duvidas">0</b></button>
         </div>
-        <p class="dica-prova" id="dica-prova"></p>
+        <label class="procurar"><span class="so-leitores">Procurar no texto</span><input type="search" id="procurar" placeholder="Procurar no texto" autocomplete="off" spellcheck="false"></label>
         <button type="button" class="botao principal seguir" id="seguir"></button>
+        <div class="linha-revisao">
+          <div class="revisao" id="revisao"><button type="button" class="ficha" id="proxima-duvida" title="Ir para a dúvida seguinte (N)">Próxima dúvida</button></div>
+          <p class="dica-prova" id="dica-prova" role="status"></p>
+        </div>
+        <form class="substituir" id="substituir" hidden>
+          <label>Substituir por <input type="text" id="substituir-por" autocomplete="off" spellcheck="false"></label>
+          <button type="submit" class="ficha" id="substituir-ir">Substituir</button>
+        </form>
       </div>
       <ol class="lista-frases" id="frases"></ol>
+      <form class="nova-frase" id="nova-frase">
+        <label for="nova-texto">Falta uma frase?</label>
+        <input type="text" id="nova-texto" placeholder="Escreve o que é dito" autocomplete="off">
+        <select class="ficha" id="nova-voz" aria-label="Quem diz a frase nova"></select>
+        <button type="submit" class="ficha" id="nova-ir">Juntar aos 0,0 s</button>
+      </form>
+    </div>
+
+    <!-- AJUSTAR: em ecrãs largos os sliders ficam aqui (js/passos/ajustar.js muda-os de sítio); nos estreitos, por baixo do palco -->
+    <div class="ecra ecra-ajustar" id="ecra-ajustar" hidden>
+      <div class="ajustar-topo"><h1>Ajustar a expressividade</h1><button type="button" class="botao principal" id="seguir-ajustar">Continuar para exportar</button></div>
     </div>
 
     <!-- EXPORTAR -->
     <div class="ecra" id="ecra-exportar" hidden>
       <div class="exportar">
-        <h1>Exportar a camada transparente</h1>
-        <p class="lede">Sai um .zip com uma imagem PNG transparente por fotograma, na proporção do palco. No editor de vídeo, importa a pasta como sequência de imagens e põe-na por cima do vídeo.</p>
-        <h2 class="grupo">Formato</h2>
+        <h1>Exportar</h1>
+        <div id="exp-opcoes">
+        <fieldset class="saidas" id="saidas">
+          <legend class="so-leitores">O que queres exportar</legend>
+          <label class="saida"><input type="radio" name="saida" value="mp4"><span><b>Vídeo pronto a publicar</b><small id="s-mp4">A letra por cima do vídeo, com som.</small></span><em>.mp4</em></label>
+          <label class="saida"><input type="radio" name="saida" value="mov" checked><span><b>Camada transparente</b><small>Só a letra, em ProRes 4444. Abre no After Effects, Premiere, Final Cut e DaVinci.</small></span><em>.mov</em></label>
+          <label class="saida"><input type="radio" name="saida" value="png"><span><b>Sequência de imagens</b><small>Um PNG transparente por fotograma, para os programas que não leem ProRes.</small></span><em>.zip</em></label>
+        </fieldset>
+        <h2 class="grupo">Aspeto</h2>
         <div class="campos">
           <label class="campo">Proporção
             <select id="proporcao"><option value="video">Do vídeo</option><option value="4:5">4:5</option><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select></label>
           <label class="campo">Cor
             <select id="cor-modo"><option value="voz">Por voz e emoção</option><option value="unica">Uma só cor</option></select></label>
           <label class="campo" id="cor-unica-l" hidden>Cor única<input type="color" id="cor-unica" value="#f3ecdf"></label>
+          <label class="campo" id="cor-tinta-l">Tinta
+            <select id="cor-tinta" aria-describedby="cor-tinta-nota"><option value="auto">Automática</option><option value="clara">Clara</option><option value="escura">Escura</option></select></label>
         </div>
-        <h2 class="grupo">Imagens</h2>
+        <p class="nota" id="cor-tinta-nota"></p>
+        <h2 class="grupo">Tamanho e duração</h2>
         <div class="campos">
-          <label class="campo">Tamanho
-            <select id="exp-tamanho"><option value="1080">Lado menor 1080 px</option><option value="720">Lado menor 720 px</option><option value="2160">Lado menor 2160 px (4K)</option><option value="video">Igual ao vídeo</option></select></label>
+          <label class="campo">Lado menor
+            <select id="exp-tamanho"><option value="1080">1080 px</option><option value="720">720 px</option><option value="2160">2160 px (4K)</option><option value="video">Igual ao vídeo</option></select></label>
           <label class="campo">Imagens por segundo
             <select id="exp-fps"><option>24</option><option selected>25</option><option>30</option><option>60</option></select></label>
           <label class="campo">De (s)<input type="text" id="exp-de" value="0" inputmode="decimal" autocomplete="off" spellcheck="false"></label>
           <label class="campo">Até (s)<input type="text" id="exp-ate" value="0" inputmode="decimal" autocomplete="off" spellcheck="false"></label>
           <button type="button" class="botao-texto" id="exp-tudo">Cena toda</button>
         </div>
+        </div>
         <p class="nota" id="exp-info"></p>
         <p class="nota" id="exp-movimento" hidden>O teu sistema pede menos movimento, por isso a pré-visualização está mais calma. A exportação sai sempre com o movimento todo.</p>
-        <p class="erro" id="exp-safari" hidden>No Safari, a exportação de imagens transparentes não funciona. Abre a app no Chrome, no Edge ou no Firefox.</p>
+        <p class="erro" id="exp-safari" hidden>Este browser não deixa gravar vídeo nem imagens a partir desta app (acontece em versões antigas do Safari). Para isso, abre-a no Chrome, no Edge ou no Firefox. As legendas e o .json funcionam aqui.</p>
         <div class="acoes-exportar">
-          <button type="button" class="botao principal" id="exp-ir">Exportar sequência PNG (.zip)</button>
+          <button type="button" class="botao principal" id="exp-ir">Exportar .mov</button>
           <button type="button" class="botao" id="exp-parar" hidden>Cancelar</button>
-          <button type="button" class="botao" id="exp-json">Guardar o .json corrigido</button>
         </div>
         <div class="progresso" id="exp-progresso" hidden><div id="exp-barra"></div></div>
         <p class="nota" id="exp-msg" role="status" aria-live="polite"></p>
+        <h2 class="grupo">Só o texto</h2>
+        <div class="campos">
+          <button type="button" class="botao" id="exp-srt">Legendas .srt</button>
+          <button type="button" class="botao" id="exp-vtt">Legendas .vtt</button>
+          <button type="button" class="botao" id="exp-json">Projeto .json</button>
+        </div>
+        <p class="nota">O .json guarda as correções e os ajustes: abre-o aqui para continuar noutro computador.</p>
       </div>
     </div>
   </section>
@@ -146,15 +210,17 @@
     <div class="palco-caixa" id="palco-caixa">
       <video id="video" playsinline preload="auto"></video>
       <div id="palco" class="palco"></div>
-      <p class="palco-vazio" id="palco-vazio">A pré-visualização aparece aqui depois de carregares a cena.</p>
-      <p class="palco-rotulo" id="palco-rotulo" hidden></p>
+      <p class="palco-vazio" id="palco-vazio" hidden>A pré-visualização aparece aqui depois de carregares a cena.</p>
     </div>
+    <p class="palco-rotulo" id="palco-rotulo" hidden></p>
     <div class="transporte">
       <button type="button" class="icone claro" id="tocar" disabled aria-label="Tocar" title="Tocar ou pausar (espaço)"><svg><use href="#i-tocar"/></svg></button>
       <input type="range" id="tempo" min="0" max="1" step="0.01" value="0" aria-label="Tempo da cena" disabled>
       <span class="tempo" id="tempo-txt">0,0 s</span>
+      <button type="button" class="velocidade" id="velocidade" title="Velocidade da pré-visualização" aria-label="Velocidade: 1×">1×</button>
       <button type="button" class="interruptor" id="mostrar-video" role="switch" aria-checked="false" disabled title="Mostrar ou esconder o vídeo por trás do texto (V)"><span class="trilho" aria-hidden="true"><span class="botao-trilho"></span></span>Vídeo</button>
       <button type="button" class="interruptor" id="com-movimento" role="switch" aria-checked="false" hidden title="O sistema pede menos movimento; liga para ver a animação como vai ser exportada"><span class="trilho" aria-hidden="true"><span class="botao-trilho"></span></span>Movimento</button>
+      <button type="button" class="icone claro" id="ecra-inteiro" aria-label="Ecrã inteiro" title="Ecrã inteiro (F)"><svg><use href="#i-ecra"/></svg></button>
     </div>
 
     <div class="painel rolar" id="painel-ajustar" hidden>
@@ -163,13 +229,33 @@
         <button type="button" class="seg" data-ambito="voz" aria-pressed="false">Voz <span id="ambito-voz">A</span></button>
         <button type="button" class="seg" data-ambito="frase" aria-pressed="false">Esta frase</button>
       </div>
+      <span class="saltar" role="group" aria-label="Mudar de frase"><button type="button" class="pre" id="frase-ant" aria-label="Frase anterior">‹</button><span class="saltar-texto" id="frase-vista" aria-live="polite"></span><button type="button" class="pre" id="frase-seg" aria-label="Frase seguinte">›</button></span>
       <p class="ambito-dica" id="ambito-dica"></p>
+      <div class="predefinidos" id="predefinidos" role="group" aria-label="Pontos de partida"></div>
       <div class="especimes" id="especimes"></div>
       <details class="efeitos" id="efeitos"><summary>Efeitos</summary><div id="efeitos-lista"></div></details>
     </div>
     <div class="painel" id="painel-texto"><p id="painel-dica"></p></div>
   </section>
+
+  <section class="linha" id="linha" aria-label="Linha do tempo" hidden>
+    <div class="linha-tela"><canvas id="linha-cv" role="img" aria-label="Frases de cada voz ao longo do tempo. Com o teclado, usa a lista de frases e o slider do tempo."></canvas><span class="linha-dica" id="linha-dica" hidden></span></div>
+    <div class="linha-zoom">
+      <button type="button" class="icone claro" id="linha-menos" aria-label="Afastar a linha do tempo" title="Afastar"><svg><use href="#i-menos"/></svg></button>
+      <button type="button" class="icone claro" id="linha-mais" aria-label="Aproximar a linha do tempo" title="Aproximar (Ctrl + roda)"><svg><use href="#i-mais"/></svg></button>
+      <button type="button" class="velocidade" id="linha-toda" title="Ver a cena toda">Toda</button>
+    </div>
+  </section>
 </main>
+
+<div class="largar" id="largar" hidden aria-hidden="true"><p>Larga o vídeo ou o texto</p></div>
+
+<dialog class="atalhos" id="atalhos" aria-labelledby="t-atalhos">
+  <h2 id="t-atalhos">Atalhos de teclado</h2>
+  <dl id="lista-atalhos"></dl>
+  <form method="dialog"><button class="botao principal">Fechar</button></form>
+</dialog>
+<noscript><p class="sem-js">Esta app precisa de JavaScript para desenhar a letra.</p></noscript>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+Visualizador de Diálogo
+Versão de 28 de dezembro de 2026, com tinta clara ou escura
+
+NO MAC
+Faz duplo clique em "Abrir.command". A app abre no browser em http://localhost:8770/.
+Deixa a janela do Terminal aberta enquanto a usas.
+Se o Mac bloquear o ficheiro, abre Definições do Sistema > Privacidade e segurança e escolhe "Abrir mesmo assim".
+Se o Mac pedir para instalar as ferramentas de programação, aceita: trazem o Python, de que a app precisa.
+
+NO WINDOWS OU LINUX
+Instala o Python 3, abre um terminal nesta pasta e corre: python3 servidor.py (no Windows: py servidor.py)
+
+INTERNET
+Ver, corrigir, ajustar e exportar funciona sem internet.
+A primeira análise de um vídeo descarrega os modelos, por isso precisa de internet.
+
+Abrir o index.html com duplo clique não funciona: a app precisa deste pequeno servidor.
