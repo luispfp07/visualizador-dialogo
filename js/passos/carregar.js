@@ -73,6 +73,8 @@ export function iniciarCarregar(app) {
     $('retomar').hidden = true; app.mensagem('Sessão retomada.'); pendente = null; mostrarCarregados();
   });
   $('retomar-nao').addEventListener('click', () => { if (pendente && !pendente.analise) apagarLocal(pendente.chave); $('retomar').hidden = true; pendente = null; mostrarCarregados(); });
+  // a cena de exemplo (texto de um filme) não vai para o repositório público: sem ela, o botão desaparece
+  fetch('exemplos/hereditary.dialogo.json', { method: 'HEAD' }).then(r => { if (!r.ok) $('exemplo').hidden = true; }).catch(() => { $('exemplo').hidden = true; });
   $('exemplo').addEventListener('click', async () => {
     try { const d = await app.lerExemplo(); await abrirJson(JSON.stringify(d), 'hereditary.dialogo.json'); }
     catch { mostrarErro('Não foi possível abrir a cena de exemplo.'); }
