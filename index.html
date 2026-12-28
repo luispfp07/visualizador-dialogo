@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visualizador de Diálogo</title>
 <meta name="claude:search" content="App para transformar a fala de uma cena de vídeo em lettering animado com uma fonte variável. Carrega-se o vídeo e o ficheiro de diálogo, corrige-se a transcrição como numa prova de gráfica, afina-se a expressividade com sliders em forma de espécime tipográfico e exporta-se uma camada transparente. Ecrã dividido: papel claro com o texto à esquerda, painel escuro com o vídeo à direita.">
+<script src="js/isolar.js"></script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/fontes.css">
 <link rel="stylesheet" href="css/palco.css">
@@ -63,6 +64,30 @@
           <button type="button" class="botao principal" id="continuar" disabled>Continuar para a correção</button>
           <button type="button" class="botao-texto" id="exemplo">Experimentar com a cena de exemplo (Hereditary, sem vídeo)</button>
         </div>
+      </div>
+    </div>
+
+    <!-- ANALISAR (só no endereço próprio: precisa de descarregar modelos e de fios) -->
+    <div class="ecra" id="ecra-analisar" hidden>
+      <div class="exportar">
+        <h1>Analisar o vídeo</h1>
+        <p class="lede">A análise corre neste computador, sem enviar o vídeo para lado nenhum. Separa a voz da música, transcreve, descobre quem fala, mede a voz e lê a emoção. No fim, abre-se a correção.</p>
+        <div class="campos">
+          <label class="campo">Quantas pessoas falam
+            <select id="an-vozes"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+          <label class="campo">Língua
+            <select id="an-idioma"><option value="en">Inglês</option><option value="pt">Português</option></select></label>
+          <label class="campo-caixa"><input type="checkbox" id="an-isolar" checked> Separar a voz da música e dos ruídos <span class="nota">(mais lento; desliga só se a cena não tiver música)</span></label>
+        </div>
+        <p class="nota" id="an-info"></p>
+        <p class="erro" id="an-erro" role="alert" hidden></p>
+        <div class="acoes-exportar">
+          <button type="button" class="botao principal" id="an-ir">Analisar o vídeo</button>
+          <button type="button" class="botao" id="an-parar" hidden>Cancelar</button>
+        </div>
+        <div class="progresso" id="an-progresso" hidden><div id="an-barra"></div></div>
+        <p class="nota" id="an-etapa" role="status" aria-live="polite"></p>
+        <p class="nota" id="an-descarga"></p>
       </div>
     </div>
 

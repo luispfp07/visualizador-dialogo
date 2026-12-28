@@ -119,6 +119,8 @@ select.ficha{padding-right:var(--esp-2)}
 .campo{display:grid;gap:var(--esp-1);font-size:var(--tipo-rotulo);color:var(--cor-prova-texto-secundario)}
 .campo select,.campo input{min-height:var(--esp-alvo-min);padding:0 var(--esp-3);border:var(--traco-fino) solid var(--cor-prova-borda-controlo);border-radius:var(--raio-controlo);background:var(--cor-prova-fundo-controlo);color:var(--cor-prova-texto);font-size:var(--tipo-16)}
 .campo input[inputmode=decimal]{width:7.5em}
+.campo-caixa{display:flex;align-items:center;gap:var(--esp-2);min-height:var(--esp-alvo-min);flex-basis:100%;font-size:var(--tipo-14)}
+.campo-caixa input{width:20px;height:20px;accent-color:var(--cor-acao-principal)}
 .campo input[type=color]{padding:var(--esp-1);width:64px}
 .aviso{color:var(--cor-estado-aviso);font-weight:var(--peso-medio)}
 .progresso{height:6px;margin-top:var(--esp-4);border-radius:var(--raio-pilula);background:var(--cor-prova-linha);overflow:hidden}

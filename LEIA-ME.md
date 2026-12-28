@@ -1,6 +1,7 @@
-# Visualizador de Diálogo · app (Parte A)
+# Visualizador de Diálogo · app
 
-Artefacto: https://claude.ai/artifact/MdyyiSyhSfMKzxxGTRj6bM (criado a 17 dez; a v40 não foi tocada).
+Parte A (sem análise) como artefacto: https://claude.ai/artifact/MdyyiSyhSfMKzxxGTRj6bM (17 dez; a v40 não foi tocada).
+Parte B (botão Analisar, no browser) só funciona num endereço próprio (GitHub Pages): o artefacto não deixa descarregar modelos.
 Plano: ../plano/2026-12-17-plano-app.md · Sistema: ../sistema/tokens.css
 
 ## Correr e testar
@@ -15,3 +16,14 @@ Plano: ../plano/2026-12-17-plano-app.md · Sistema: ../sistema/tokens.css
 - Fontes: o subset só tira glifos (3%); o peso (gvar, 12 eixos com muitas regiões intermédias) não desce sem refazer as fontes. Ganho real: deixam de ir em base64 (v40 4,96 MB → app 3,4 MB).
 - Dúvidas: palavra com confiança < 0,2 e 3+ letras; emoção com confiança < 0,3 (Hereditary: 19).
 - Firefox/WebKit não se instalam no contentor: testar no portátil.
+
+## Parte B · Analisar no browser (28 dez)
+Mesma sequência da célula 4 do caderno, sem servidor: Demucs htdemucs (ONNX) → pyannote segmentation 3.0 + WeSpeaker ResNet34 (quem fala) → Whisper small com tempos por palavra (transformers.js) → medidas da voz em numpy (analise/curvas_np.py, algoritmos do Praat) → regras do caderno (analise/dialogo_voz.py, igual ao do caderno) em Pyodide → emotion2vec+ large e, em inglês, emoção do texto.
+- Código: js/analise/ (trabalhador.js corre tudo num Worker), analise/*.py, js/passos/analisar.js.
+- Modelos: Hugging Face, ~1,2 GB na 1.ª vez, ficam no browser (Cache Storage). O GitHub Pages não manda os cabeçalhos de isolamento; o coi-serviceworker.min.js (carregado por js/isolar.js, fora do artefacto) trata disso.
+- Testes: `node --test testes/*.test.mjs` (espectro, reamostrar); `node testes/analise/servidor.mjs 8766 PASTA_MODELOS` e depois `node testes/analise/browser.mjs VIDEO.webm 3` (Chromium de ponta a ponta, modelos locais com `?modelos=local:/models/`; o servidor faz de Hugging Face, com pedidos de pedaços); `node testes/analise/cena_node.mjs` (Node) e `python3 testes/analise/comparar.py SAIDA.json REFERENCIA.json`.
+- Resultados 28 dez, Hereditary inteira (Node) vs caderno corrigido: texto WER 6,6%, quem fala 92%, início das palavras mediana 0,11 s, emoção igual em 36/62 frases, 3 min num CPU de 8 núcleos. Browser (Chromium do contentor): excerto de 45 s em 111 s.
+- Diferenças conhecidas para o caderno: o Whisper do transformers.js não dá confiança por palavra (sem dúvidas de palavra por agora); 51 frases contra 67 no corrigido.
+
+## Licenças do que vai em vendor/
+transformers.js (Apache-2.0), onnxruntime-web (MIT), Pyodide e numpy (MPL-2.0 / BSD), coi-serviceworker (MIT). Modelos: Demucs (MIT), pyannote segmentation (MIT), WeSpeaker (Apache-2.0), Whisper (MIT), emotion2vec+ (licença do modelo FunASR), DistilRoBERTa emoção (Apache-2.0). Fontes Dito: OFL.

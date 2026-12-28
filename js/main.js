@@ -8,6 +8,7 @@ import { iniciarCarregar } from './passos/carregar.js';
 import { iniciarProva } from './passos/prova.js';
 import { iniciarAjustar } from './passos/ajustar.js';
 import { iniciarExportar } from './passos/exportar.js';
+import { iniciarAnalisar } from './passos/analisar.js';
 
 const $ = id => document.getElementById(id);
 const PASSOS = ['carregar', 'analisar', 'corrigir', 'ajustar', 'exportar'];
@@ -78,10 +79,11 @@ app.duracao = () => Math.max(app.dialogo ? motor.duracao() : 1, video.duration |
 app.temVideo = () => !!video.currentSrc;
 app.carregarVideo = (ficheiro) => new Promise((res, rej) => {
   if (video.src) URL.revokeObjectURL(video.src);
-  video.src = URL.createObjectURL(ficheiro); app.video.nome = ficheiro.name;
+  video.src = URL.createObjectURL(ficheiro); app.video.nome = ficheiro.name; app.video.ficheiro = ficheiro;
   video.onloadedmetadata = () => {
     app.video.wh = video.videoWidth && video.videoHeight ? [video.videoWidth, video.videoHeight] : null;
-    btVideo.disabled = false; app.mostrarVideo(true);
+    btVideo.disabled = false; app.mostrarVideo(true); app.videoDuracao = video.duration || 0;
+    atualizarPassos();
     if (app.dialogo) aplicarProporcao(); tempo.max = app.duracao().toFixed(2); res(app.video);
   };
   video.onerror = () => rej(new Error('Este browser não consegue abrir este vídeo. Experimenta um .mp4 (H.264).'));
@@ -149,16 +151,18 @@ function atualizarPassos() {
   for (const a of document.querySelectorAll('.passos a')) {
     const p = a.dataset.passo;
     if (p === 'analisar') a.hidden = !CAPACIDADES.podeAnalisar;
-    const bloqueado = p !== 'carregar' && !app.dialogo;
+    const bloqueado = p === 'analisar' ? !app.video.nome : p !== 'carregar' && !app.dialogo;
     a.setAttribute('aria-disabled', String(bloqueado)); a.tabIndex = bloqueado ? -1 : 0;
     if (p === app.passo) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
   }
 }
 function mostrarPasso() {
   let p = location.hash.slice(1);
-  if (!PASSOS.includes(p) || (p !== 'carregar' && !app.dialogo) || (p === 'analisar' && !CAPACIDADES.podeAnalisar)) p = app.dialogo ? 'corrigir' : 'carregar';
+  const pode = p === 'carregar' || (p === 'analisar' ? CAPACIDADES.podeAnalisar && !!app.video.nome : !!app.dialogo);
+  if (!PASSOS.includes(p) || !pode) p = app.dialogo ? 'corrigir' : 'carregar';
   app.passo = p; $('app').dataset.passo = p;
   $('ecra-carregar').hidden = p !== 'carregar';
+  $('ecra-analisar').hidden = p !== 'analisar';
   $('ecra-prova').hidden = !(p === 'corrigir' || p === 'ajustar');
   $('ecra-exportar').hidden = p !== 'exportar';
   $('painel-ajustar').hidden = p !== 'ajustar';
@@ -166,6 +170,7 @@ function mostrarPasso() {
   $('painel-dica').textContent = {
     corrigir: 'Clica numa frase para a corrigir. Clica numa palavra da frase escolhida para a reescrever.',
     exportar: 'Exporta-se o que vês aqui, no tamanho que escolheres.',
+    analisar: 'Durante a análise podes ver o vídeo aqui. O texto aparece quando acabar.',
   }[p] || '';
   if (p !== 'ajustar') { if (app.repetir && app.aTocar) app.tocar(false); app.repetir = null; $('palco-rotulo').hidden = true; }
   app.mensagem('');
@@ -191,7 +196,9 @@ app.lerExemplo = async () => {
   const r = await fetch('exemplos/hereditary.dialogo.json');
   return lerDialogo(await r.text());
 };
-iniciarCarregar(app); iniciarProva(app); iniciarAjustar(app); iniciarExportar(app);
+// testes: ?modelos=local:/caminho/ usa modelos servidos pelo próprio sítio em vez do Hugging Face
+app.fonteModelos = new URLSearchParams(location.search).get('modelos') || null;
+iniciarCarregar(app); iniciarProva(app); iniciarAjustar(app); iniciarExportar(app); iniciarAnalisar(app);
 await Promise.all([document.fonts.load('100px "Dito"', 'ABÇÃ'), document.fonts.load('100px "Dito Serif"', 'ABÇÃ')]).catch(() => {});
 motor.medirBase();
 movimentoDoSistema();
