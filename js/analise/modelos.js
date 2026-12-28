@@ -103,7 +103,7 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
   let prob = null;
   if (!LINGUAS[idioma]) ({ idioma, prob } = await detetarIdioma(tf, asr, audio, regioes));
   const lingua = LINGUAS[idioma];
-  const palavras = [];
+  const palavras = [], descartadas = [];
   for (let k = 0; k < regioes.length; k++) {
     if (cancelado()) throw new DOMException('cancelado', 'AbortError');
     const [a, b] = regioes[k], s0 = Math.max(0, a - 0.2);
@@ -115,10 +115,12 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
     const r = await asr(x, { language: lingua, task: 'transcribe', return_timestamps: 'word', chunk_length_s: 30 });
     // numa região muito curta o Whisper às vezes inventa ("Thank you.", "Obrigado."): mais palavras do que cabem no tempo, deita-se fora
     const ditas = (r.chunks || []).filter(c => (c.text || '').trim());
-    if (b - a < 1.2 && (ditas.length > 1 + 8 * (b - a) || INVENTADAS.test((r.text || '').trim()))) { aoProgresso((k + 1) / regioes.length); continue; }
+    if (b - a < 1.2 && (ditas.length > 1 + 8 * (b - a) || INVENTADAS.test((r.text || '').trim()))) { descartadas.push([+a.toFixed(2), +b.toFixed(2), (r.text || '').trim()]); aoProgresso((k + 1) / regioes.length); continue; }
     for (const c of r.chunks || []) {
       const t = (c.text || '').trim(); if (!t) continue;
-      const i = c.timestamp[0] + s0, f = (c.timestamp[1] ?? c.timestamp[0]) + s0;
+      // os tempos do Whisper às vezes saltam para lá do pedaço que ouviu (no fim de uma cena: "Tchau." 20 s depois do fim); ficam dentro dele
+      const fimR = s0 + x.length / SR;
+      const i = Math.min(c.timestamp[0] + s0, fimR - 0.05), f = Math.min((c.timestamp[1] ?? c.timestamp[0]) + s0, fimR);
       // o Whisper separa "preocupar" de "-te": em português é uma palavra só
       const ant = palavras.at(-1);
       if (/^[-‐‑]\p{L}/u.test(t) && ant && /\p{L}$/u.test(ant.word) && i - ant.end < 0.3) { ant.word += t; ant.end = +Math.max(f, ant.end).toFixed(3); continue; }
@@ -127,7 +129,7 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
     aoProgresso((k + 1) / regioes.length);
   }
   await asr.dispose?.();
-  return { palavras, idioma, prob };
+  return { palavras, idioma, prob, descartadas };
 }
 
 /** Acerta os tempos das palavras. O Whisper do transformers.js marca-as em média 0,12 s (início) e 0,15 s (fim)
@@ -135,16 +137,16 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
  * onde o som da voz isolada fica 20 dB abaixo do pico da palavra (e 30 dB abaixo do volume alto da cena).
  * Na Hereditary, contra o caderno: início mediana 0,11 → 0,04 s, fim 0,16 → 0,06 s (p90 0,44 → 0,22 s). */
 export const ATRASO = { inicio: 0.12, fim: 0.15, rel_db: 20, piso_db: 30 };
-export function acertarTempos(palavras, audio) {
+export function acertarTempos(palavras, audio, atraso = ATRASO) {
   const H = SR / 100, n = Math.floor(audio.length / H), db = new Float32Array(n);
   for (let i = 0; i < n; i++) { let e = 0; for (let k = i * H; k < (i + 1) * H; k++) e += audio[k] * audio[k]; db[i] = 10 * Math.log10(e / H + 1e-10); }
   const ord = Float32Array.from(db).sort(), p95 = ord[Math.floor(0.95 * (n - 1))] ?? -20;
   return palavras.map(w => {
-    let s = Math.max(0, w.start - ATRASO.inicio), e = Math.max(s + 0.05, w.end - ATRASO.fim);
+    let s = Math.max(0, w.start - atraso.inicio), e = Math.max(s + 0.05, w.end - atraso.fim);
     const a = Math.floor(s * 100), b = Math.min(n, Math.floor(e * 100) + 1);
     if (b - a > 3) {
       let pico = -Infinity; for (let i = a; i < b; i++) pico = Math.max(pico, db[i]);
-      const lim = Math.max(pico - ATRASO.rel_db, p95 - ATRASO.piso_db);
+      const lim = Math.max(pico - atraso.rel_db, p95 - atraso.piso_db);
       let i0 = a; while (i0 < b && db[i0] < lim) i0++;
       let i1 = b - 1; while (i1 > i0 && db[i1] < lim) i1--;
       if (i0 < b) { s = Math.max(s, i0 / 100); e = Math.min(e, (i1 + 1) / 100); }

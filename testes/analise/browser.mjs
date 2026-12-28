@@ -25,6 +25,7 @@ for (;;) {
 }
 const r = await pg.evaluate(() => __app.dialogo && { frases: __app.dialogo.frases.length, vozes: [...new Set(__app.dialogo.frases.map(f => f.voz))].join(''), texto: __app.dialogo.frases.slice(0, 4).map(f => f.voz + ': ' + f.palavras.map(w => w.texto).join(' ')), tempos: __app.dialogo.origem.tempos_processamento_s });
 console.log(JSON.stringify(r, null, 1));
+if (process.env.SAIDA) require('node:fs').writeFileSync(process.env.SAIDA, JSON.stringify(await pg.evaluate(() => __app.dialogo)));
 ok('sem erros na página', !erros.length, erros.join(' | ').slice(0, 800));
 await pg.screenshot({ path: '/tmp/shots/analise-fim.png' });
 await b.close();

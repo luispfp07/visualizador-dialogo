@@ -5,14 +5,18 @@ import { separarVoz, DEMUCS } from './demucs.js';
 import { reamostrar, paraMono } from './reamostrar.js';
 import { trocosDeFala, regioesDeFala, falaBaixa, transcrever, acertarTempos, emocaoDoSom, emocaoDoTexto, SR, MODELOS } from './modelos.js';
 
-export const VOGAL_PROLONGADA = false;
+import { alinharPalavras, ALINHADORES } from './alinhar.js';
+
+// vogal prolongada: só com o alinhador (wav2vec2, como o WhisperX do caderno); sem ele os tempos do Whisper não chegam
+export const VOGAL_PROLONGADA = true;
 const NOME_LINGUA = { pt: 'português', en: 'inglês', es: 'espanhol', fr: 'francês' };
 
 // etapas e o peso de cada uma na barra (tempo medido num portátil de 4 núcleos, sem placa gráfica)
 export const ETAPAS = [
   ['isolar', 'A separar a voz da música e dos ruídos', 0.40],
   ['vozes', 'A descobrir quem fala', 0.08],
-  ['transcrever', 'A transcrever', 0.30],
+  ['transcrever', 'A transcrever', 0.27],
+  ['alinhar', 'A acertar o tempo de cada palavra', 0.03],
   ['medir', 'A medir a voz', 0.06],
   ['emocao', 'A ler a emoção', 0.14],
   ['juntar', 'A juntar tudo', 0.02],
@@ -65,8 +69,14 @@ export async function analisar({ tf, ort, py, sessao, audio, vozes = 2, idioma =
     const tr = await etapa('transcrever', p => transcrever(tf, voz16, regioes, idioma, p, cancelado));
     intermedios.words = tr.palavras; intermedios.idioma = tr.idioma; intermedios.probIdioma = tr.prob;
   } else await etapa('transcrever', async () => {});
-  const words = acertarTempos(intermedios.words, voz16);
   if (intermedios.idioma) idioma = intermedios.idioma;
+  // o Whisper às vezes dá a uma palavra no fim do vídeo um tempo para lá do fim (visto numa cena de 197 s: "Tchau." aos 217 s)
+  const fimSom = voz16.length / SR;
+  let words = acertarTempos(intermedios.words.filter(w => w.start < fimSom - 0.05).map(w => ({ ...w, end: Math.min(w.end, fimSom) })), voz16), alinhador = null;
+  if (VOGAL_PROLONGADA && ALINHADORES[idioma]) {
+    const al = await etapa('alinhar', p => alinharPalavras(tf, voz16, words, idioma, p, cancelado));
+    words = al.palavras.map(({ alinhada, ...w }) => w); alinhador = `${al.modelo} (${al.alinhadas} de ${words.length} palavras)`;
+  } else await etapa('alinhar', async () => {});
   if (intermedios.probIdioma) aoAviso(`Língua detetada: ${NOME_LINGUA[idioma]} (${Math.round(100 * intermedios.probIdioma[idioma])}% de certeza). Se não for, escolhe a língua e analisa de novo.`);
   if (!words.length) throw new Error('Não encontrei palavras neste vídeo.');
 
@@ -98,7 +108,7 @@ WS, INFO_P = aw.palavras(json.loads(words_js), [tuple(t) for t in json.loads(tro
       ficheiro: nome, voz_isolada: isolar, analise: 'browser',
       idioma_detetado: intermedios.probIdioma ? { idioma, probabilidades: intermedios.probIdioma } : null,
       modelos: { transcricao: MODELOS.whisper.repo, vozes: `${MODELOS.segmentacao.repo} + ${MODELOS.vozes.repo}`, emocao: MODELOS.emocao.repo,
-        emocao_texto: respostasTexto ? MODELOS.emocaoTexto.repo : null, isolamento: isolar ? 'htdemucs (onnx)' : null },
+        emocao_texto: respostasTexto ? MODELOS.emocaoTexto.repo : null, alinhamento: alinhador, isolamento: isolar ? 'htdemucs (onnx)' : null },
       separacao_vozes: infoVozes,
     };
     paraPy(py, 'emo_js', emocoes); paraPy(py, 'txt_js', respostasTexto || {}); paraPy(py, 'origem_js', origem); paraPy(py, 'tempos_js', T);
@@ -106,9 +116,8 @@ WS, INFO_P = aw.palavras(json.loads(words_js), [tuple(t) for t in json.loads(tro
 D["origem"]["separacao_vozes"].update(INFO_P)
 json.dumps(D, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o))`);
     const D = JSON.parse(json);
-    // vogal prolongada: com os tempos de palavra do Whisper do browser acertava 3 em 25 na Hereditary
-    // (precisa de um alinhador, como o WhisperX do caderno). Até lá, não se marca; corrige-se à mão.
-    if (!VOGAL_PROLONGADA) { D.frases.forEach(f => f.palavras.forEach(w => { w.prolongar = -1; })); D.origem.vogal_prolongada = 'desligada (sem alinhador no browser)'; }
+    // sem alinhador (língua sem modelo ou desligado), a vogal prolongada não se marca; corrige-se à mão
+    if (!alinhador) { D.frases.forEach(f => f.palavras.forEach(w => { w.prolongar = -1; })); D.origem.vogal_prolongada = 'desligada (sem alinhador para esta língua)'; }
     return D;
   });
 }

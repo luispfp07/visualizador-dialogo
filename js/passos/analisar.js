@@ -16,7 +16,7 @@ export function iniciarAnalisar(app) {
     if (!v.nome) { $('an-info').textContent = 'Carrega primeiro o vídeo no passo Carregar.'; $('an-ir').disabled = true; return; }
     $('an-ir').disabled = !!corrida;
     const dur = app.videoDuracao || 0;
-    $('an-info').textContent = `Vídeo: ${v.nome}${dur ? ` (${min(dur)})` : ''}. Conta com cerca de ${min(ESTIMATIVA(dur || 180, $('an-isolar').checked))}. Na primeira vez, o browser descarrega cerca de 1,2 GB de modelos, que ficam guardados para as próximas.`;
+    $('an-info').textContent = `Vídeo: ${v.nome}${dur ? ` (${min(dur)})` : ''}. Conta com cerca de ${min(ESTIMATIVA(dur || 180, $('an-isolar').checked))}. Na primeira vez, o browser descarrega cerca de 1,3 GB de modelos, que ficam guardados para as próximas.`;
   }
   ['an-vozes', 'an-idioma', 'an-isolar'].forEach(id => $(id).addEventListener('change', info));
 
