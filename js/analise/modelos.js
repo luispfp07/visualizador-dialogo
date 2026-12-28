@@ -72,7 +72,7 @@ export function regioesDeFala(segs, extra = []) {
 }
 
 // frases que o Whisper escreve em silêncios ou ruídos curtos
-const INVENTADAS = /^(thank you|thanks for watching|thank you for watching|bye|you|obrigad[oa]|legendas pela comunidade.*|gracias|merci)[.!]*$/i;
+const INVENTADAS = /^(thank you|thanks for watching|thank you for watching|bye|you|obrigad[oa]|legendas pela comunidade.*|gracias|merci|tchau|tchau, tchau)[.!]*$/i;
 
 export const LINGUAS = { pt: 'portuguese', en: 'english', es: 'spanish', fr: 'french' };
 
@@ -118,6 +118,11 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
     if (b - a < 1.2 && (ditas.length > 1 + 8 * (b - a) || INVENTADAS.test((r.text || '').trim()))) { descartadas.push([+a.toFixed(2), +b.toFixed(2), (r.text || '').trim()]); aoProgresso((k + 1) / regioes.length); continue; }
     for (const c of r.chunks || []) {
       const t = (c.text || '').trim(); if (!t) continue;
+      // o Whisper às vezes entra em ciclo numa letra ("Rrrrrr…" com centenas de letras): não é fala
+      if (/(\p{L})\1{5,}/iu.test(t) && t.length > 12) continue;
+      // ou numa palavra ("hum, hum, hum…" 200 vezes em 3 s): a partir da 5.ª igual seguida, não entra ("vai, vai, vai, vai!" fica)
+      const nn = w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), nt = nn(t);
+      if (nt && palavras.length >= 4 && palavras.slice(-4).every(w => nn(w.word) === nt)) continue;
       // os tempos do Whisper às vezes saltam para lá do pedaço que ouviu (no fim de uma cena: "Tchau." 20 s depois do fim); ficam dentro dele
       const fimR = s0 + x.length / SR;
       const i = Math.min(c.timestamp[0] + s0, fimR - 0.05), f = Math.min((c.timestamp[1] ?? c.timestamp[0]) + s0, fimR);
