@@ -4,6 +4,8 @@ import { medirJanela, Curvas, Forca, DetetorFala, SR } from '../js/microfone/med
 import { partir, decidirEmocao } from '../js/microfone/texto.js';
 import { abrirPacote, bandas, palavrasDe, BANDAS } from '../js/microfone/ouvinte.js';
 import { Sessao } from '../js/microfone/sessao.js';
+import { Vozes } from '../js/microfone/vozes.js';
+import { modoDeFalar } from '../js/microfone/palco.js';
 import { Momentos, letraSegura } from '../js/microfone/momentos.js';
 
 const H = t => t.split(' ').map((word, i) => ({ word, start: i * 0.3, end: i * 0.3 + 0.25 }));
@@ -100,4 +102,16 @@ test('a letra que se segura: a forte, ou a última se a palavra acabar nela', ()
 test('momentos: raros, espaçados, só em palavras com conteúdo', () => {
   const m = new Momentos(), fala = Array.from({ length: 60 }, (_, i) => ({ word: 'casa', a: i * 0.4, b: i * 0.4 + 0.35, f: 0.5, tom: 140 })); for (const i of [20, 28, 40, 50]) fala[i].f = 0.95; fala[40].word = 'não';
   const r = fala.map((p, i) => m.ler(p, fala.slice(Math.max(0, i - 3), i), fala.slice(i + 1, i + 4))); assert.deepEqual(r.flatMap((t, i) => t ? [[i, t]] : []), [[20, 'forte'], [50, 'forte']]);
+});
+test('vozes: outra pessoa abre uma voz nova, a mesma volta à sua, um som curto não decide nada', () => {
+  const v = new Vozes(), a = [1, 0, 0.1], b = [0, 1, 0.1], u = () => ({ antes: null }), x = u();
+  assert.equal(v.ler(u(), a, 2), 'A'); assert.equal(v.ler(u(), b, 0.5), 'A'); assert.equal(v.ler(x, b, 2), 'B'); assert.equal(v.ler(u(), a, 1), 'A'); assert.equal(v.ler(u(), b, 1), 'B');
+  const um = new Vozes(1); um.ler(u(), a, 2); assert.equal(um.ler(u(), b, 2), 'A');
+});
+test('vozes: a decisão corrige-se quando se ouve mais da mesma unidade', () => {
+  const v = new Vozes(), u = { antes: null }; v.ler({}, [1, 0, 0.1], 2); assert.equal(v.ler(u, [0, 1, 0.1], 1.5), 'B'); assert.equal(v.ler(u, [0.9, 0.3, 0.1], 2), 'A'); assert.deepEqual([...v.ids.keys()], ['A']);
+});
+test('modo de falar: só com 12 palavras, e o tom dobra-se para perto do habitual', () => {
+  const w = hz => ({ medidas: { tom_hz: hz }, intensidade: 0.5 }), L = [...Array(11).fill(w(120)), w(245), w(60)];
+  assert.equal(modoDeFalar(L.slice(0, 11)), null); const m = modoDeFalar(L); assert.equal(m.length, 12); assert.ok(m.every(q => q.tom_hz > 100 && q.tom_hz < 130));
 });

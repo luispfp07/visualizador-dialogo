@@ -1,8 +1,9 @@
-// Trabalhador do microfone. Há dois, um por papel, para a emoção não atrasar as palavras:
-// 'texto' (Kroko) e 'emocao' (emotion2vec+), ambos no processador.
+// Trabalhador do microfone. Há três, um por papel, para não se atrasarem uns aos outros:
+// 'texto' (Kroko), 'emocao' (emotion2vec+) e 'vozes' (WeSpeaker), todos no processador.
 import * as ort from '../../vendor/ort/ort.webgpu.min.mjs';
 import { MODELOS, emocaoDoSom } from '../analise/modelos.js';
 import { Ouvinte } from './ouvinte.js';
+import { impressao } from './vozes.js';
 
 const RAIZ = new URL('../../', import.meta.url).href, CACHE = 'visualizador-modelos-v1'; // a mesma cópia dos modelos que a análise usa
 ort.env.wasm.wasmPaths = RAIZ + 'vendor/ort/';
@@ -28,12 +29,14 @@ async function prepararTexto({ idioma, local }) {
   postMessage({ tipo: 'aquecer' }); await ouvinte.ouvir(new Float32Array(16000), true); ouvinte.recomecar();
 }
 async function prepararEmocao({ local }) { fios(4); sessao = await ort.InferenceSession.create(await descarregar(MODELOS.emocao.repo, MODELOS.emocao.ficheiro, local), { executionProviders: ['wasm'] }); }
+async function prepararVozes({ local }) { fios(2); sessao = await ort.InferenceSession.create(await descarregar(MODELOS.vozes.repo, 'onnx/model.onnx', local), { executionProviders: ['wasm'] }); await impressao(ort, sessao, new Float32Array(16000)); }
 
 onmessage = async ({ data: m }) => {
   try {
-    if (m.tipo === 'preparar') { await (m.papel === 'texto' ? prepararTexto(m) : prepararEmocao(m)); postMessage({ tipo: 'pronto' }); }
+    if (m.tipo === 'preparar') { await { texto: prepararTexto, emocao: prepararEmocao, vozes: prepararVozes }[m.papel](m); postMessage({ tipo: 'pronto' }); }
     if (m.tipo === 'recomecar') { ouvinte.recomecar(); postMessage({ tipo: 'pronto' }); }
     if (m.tipo === 'texto') { const t = performance.now(), r = await ouvinte.ouvir(m.x, m.final); postMessage({ tipo: 'texto', ...r, ms: performance.now() - t }); }
+    if (m.tipo === 'voz') { const t = performance.now(), e = await impressao(ort, sessao, m.x); postMessage({ tipo: 'voz', e, ms: performance.now() - t }); }
     if (m.tipo === 'emocao') { const t = performance.now(), [e] = await emocaoDoSom(ort, sessao, m.x, [[m.a, m.b]]); postMessage({ tipo: 'emocao', id: m.id, emocao: e, ms: performance.now() - t }); }
   } catch (e) { console.error(e); postMessage({ tipo: 'erro', de: m.tipo, mensagem: String(e && e.message || e) }); }
 };

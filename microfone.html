@@ -20,12 +20,13 @@
   <p id="transcricao" class="so-leitor" aria-live="polite"></p>
   <section id="inicio" aria-labelledby="t-inicio">
     <h2 id="t-inicio">Fala e vê a tua voz em letra</h2>
-    <p id="explica">Primeiro protótipo. Cada palavra aparece pouco depois de a dizeres, com a força da tua voz. A emoção chega no fim da frase. O som não sai deste computador.</p>
+    <p id="explica">Primeiro protótipo. Cada palavra aparece pouco depois de a dizeres, com a força da tua voz. A emoção vai mudando a letra enquanto falas, e cada pessoa tem a sua cor, o seu lugar e a letra do seu modo de falar. O som não sai deste computador.</p>
     <div class="campos">
       <label>Língua <select id="lingua"><option value="pt">Português</option><option value="en">Inglês</option></select></label>
+      <label>Quem fala <select id="pessoas"><option value="9">Descobrir</option><option value="1">Uma pessoa</option><option value="2">Até 2 pessoas</option><option value="3">Até 3 pessoas</option></select></label>
       <label class="caixa"><input type="checkbox" id="com-emocao" checked> Ler a emoção (650 MB)</label>
     </div>
-    <p class="nota">A transcrição pesa 156 MB por língua. Os modelos descarregam-se só na primeira vez. O da emoção é o mesmo da análise de vídeos: se já a usaste neste browser, não volta a descarregar.</p>
+    <p class="nota">A transcrição pesa 156 MB por língua e distinguir as vozes 27 MB. Os modelos descarregam-se só na primeira vez. O da emoção é o mesmo da análise de vídeos: se já a usaste neste browser, não volta a descarregar.</p>
     <p class="nota">Transcrição: <a href="https://huggingface.co/Banafo/Kroko-ASR">Kroko ASR</a>, modelos da comunidade, CC BY-SA.</p>
     <button id="preparar" type="button" class="principal">Preparar</button>
   </section>

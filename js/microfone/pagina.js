@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id), q = new URLSearchParams(location.se
 const local = (q.get('modelos') || '').startsWith('local:') ? q.get('modelos').slice(6) : null; // testes
 const seg = v => v.toFixed(1).replace('.', ',') + ' s', MB = v => Math.round(v / 1e6);
 const avisar = t => { $('aviso').textContent = t; $('aviso').hidden = !t; };
-let palco = null, texto = null, emocao = null, emocaoPronta = false, sessao = null, mic = null, t0 = 0;
+let palco = null, texto = null, emocao = null, emocaoPronta = false, vozes = null, vozesProntas = false, sessao = null, mic = null, t0 = 0;
 const agora = () => (performance.now() - t0) / 1000;
 
 /** Um trabalhador que responde a um pedido de cada vez; os outros esperam. */
@@ -21,8 +21,8 @@ function criar(papel, extra, aoAvisar) {
 }
 
 $('preparar').addEventListener('click', async () => {
-  avisar(''); $('preparar').disabled = true; $('barra').hidden = false; const linhas = { texto: 'A preparar a transcrição', emocao: '' };
-  const mostrar = () => { $('estado').textContent = [linhas.texto, linhas.emocao].filter(Boolean).join(' · '); };
+  avisar(''); $('preparar').disabled = true; $('barra').hidden = false; const linhas = { texto: 'A preparar a transcrição', vozes: '', emocao: '' };
+  const mostrar = () => { $('estado').textContent = [linhas.texto, linhas.vozes, linhas.emocao].filter(Boolean).join(' · '); };
   const de = (id, nome) => m => { linhas[id] = m.tipo === 'aquecer' ? `A aquecer ${nome}` : m.feito < m.total ? `${nome[0].toUpperCase() + nome.slice(1)}: ${MB(m.feito)} de ${MB(m.total)} MB` : `A abrir ${nome}`; if (!sessao) mostrar(); };
   mostrar();
   try {
@@ -31,6 +31,11 @@ $('preparar').addEventListener('click', async () => {
     await Promise.all([document.fonts.load('100px "Dito"', 'ABÇÃ'), document.fonts.load('100px "Dito Serif"', 'ABÇÃ')]);
     palco = new Palco($('palco')); linhas.texto = 'Pronto';
     $('inicio').hidden = true; $('falar').disabled = false; $('falar').focus(); mostrar();
+    if ($('pessoas').value !== '1') {
+      linhas.vozes = 'A abrir as vozes'; mostrar();
+      vozes = criar('vozes', {}, de('vozes', 'as vozes'));
+      vozes.pronto.then(() => { vozesProntas = true; linhas.vozes = 'distingue as vozes'; if (!sessao) mostrar(); }, e => { linhas.vozes = ''; avisar(`O modelo das vozes não abriu (${e.message}). O resto funciona, com uma voz só.`); if (!sessao) mostrar(); });
+    }
     if ($('com-emocao').checked) {
       linhas.emocao = 'A abrir a emoção'; mostrar();
       emocao = criar('emocao', {}, de('emocao', 'a emoção'));
@@ -51,8 +56,9 @@ async function comecar() {
   }
   palco.limpar();
   s = sessao = new Sessao({
-    idioma: $('lingua').value, agora, pedirTexto: (x, final) => texto.pedir({ tipo: 'texto', x, final }, [x.buffer]),
+    idioma: $('lingua').value, vozes: +$('pessoas').value, agora, pedirTexto: (x, final) => texto.pedir({ tipo: 'texto', x, final }, [x.buffer]),
     pedirEmocao: async (id, x, a, b) => emocaoPronta ? (await emocao.pedir({ tipo: 'emocao', id, x, a, b }, [x.buffer])).emocao : null,
+    pedirVoz: $('pessoas').value === '1' ? null : async x => vozesProntas ? (await vozes.pedir({ tipo: 'voz', x }, [x.buffer])).e : null,
     aoMudar: ({ motivo, frase }) => {
       if (sessao !== s) return;
       palco.mudar(s.frases, agora(), motivo, frase);
@@ -83,7 +89,7 @@ function quadro() {
 const virgula = v => v.toFixed(1).replace('.', ',');
 function medicoes(s) {
   const a = [...s.atrasos].sort((x, y) => x - y), q = v => +a[Math.round(v * (a.length - 1))].toFixed(2);
-  return a.length ? { transcricao: 'kroko-64', emocao: emocaoPronta, palavras: a.length, atraso_tipico_s: q(0.5), atraso_9_em_10_s: q(0.9), atraso_maximo_s: q(1), leitura_mediana_ms: Math.round(mediana(s.passagens)), leitura_maxima_ms: Math.round(Math.max(...s.passagens)), emocao_mediana_ms: Math.round(mediana(s.temposEmocao) ?? 0), emocoes_lidas: s.temposEmocao.length, leituras: s.leituras } : null;
+  return a.length ? { transcricao: 'kroko-64', emocao: emocaoPronta, palavras: a.length, atraso_tipico_s: q(0.5), atraso_9_em_10_s: q(0.9), atraso_maximo_s: q(1), leitura_mediana_ms: Math.round(mediana(s.passagens)), leitura_maxima_ms: Math.round(Math.max(...s.passagens)), emocao_mediana_ms: Math.round(mediana(s.temposEmocao) ?? 0), emocoes_lidas: s.temposEmocao.length, vozes: new Set(s.frases.map(f => f.voz)).size, voz_mediana_ms: Math.round(mediana(s.temposVoz) ?? 0), leituras: s.leituras } : null;
 }
 
 function wav(x) {
