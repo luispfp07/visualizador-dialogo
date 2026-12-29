@@ -5,6 +5,9 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { analisar } from '../../js/analise/pipeline.js';
+import { MODELOS } from '../../js/analise/modelos.js';
+// experiências: WHISPER=repo[:dtype] troca o modelo de transcrição; ISOLAR=0 analisa sem isolar a voz
+if (process.env.WHISPER) { const [repo, q = 'q8'] = process.env.WHISPER.split(':'); MODELOS.whisper = { ...MODELOS.whisper, repo, dtype: { encoder_model: q, decoder_model_merged: q } }; }
 const require = createRequire('/tmp/b/npm/');
 const ort = require('onnxruntime-node');
 const tf = await import('/tmp/b/npm/node_modules/@huggingface/transformers/dist/transformers.node.mjs');
@@ -29,7 +32,7 @@ const intermedios = {};
 if (fs.existsSync(IM + '.json')) { Object.assign(intermedios, JSON.parse(fs.readFileSync(IM + '.json', 'utf8'))); const b = fs.readFileSync(IM + '.f32'); intermedios.voz16 = new Float32Array(b.buffer, b.byteOffset, b.length / 4); }
 const guardarIM = () => { if (intermedios.voz16) fs.writeFileSync(IM + '.f32', Buffer.from(intermedios.voz16.buffer, intermedios.voz16.byteOffset, intermedios.voz16.byteLength)); fs.writeFileSync(IM + '.json', JSON.stringify({ segs: intermedios.segs, fala: intermedios.fala, words: intermedios.words, idioma: intermedios.idioma })); };
 process.on('exit', guardarIM);
-const d = await analisar({ tf, ort, py, sessao, audio: { l, r }, vozes: +vozes, idioma, nome: video.split('/').pop(), intermedios,
+const d = await analisar({ tf, ort, py, sessao, audio: { l, r }, vozes: +vozes, idioma, isolar: process.env.ISOLAR !== '0', nome: video.split('/').pop(), intermedios,
   aoProgresso: p => { const s = `${p.etapa} ${Math.round(p.fracao * 100)}%`; if (s !== ult) { ult = s; console.log(new Date().toISOString().slice(11, 19), s); } } });
 fs.writeFileSync(saida, JSON.stringify(d));
 console.log('tempos', d.origem.tempos_processamento_s, 'frases', d.frases.length);

@@ -116,13 +116,11 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
     // numa região muito curta o Whisper às vezes inventa ("Thank you.", "Obrigado."): mais palavras do que cabem no tempo, deita-se fora
     const ditas = (r.chunks || []).filter(c => (c.text || '').trim());
     if (b - a < 1.2 && (ditas.length > 1 + 8 * (b - a) || INVENTADAS.test((r.text || '').trim()))) { descartadas.push([+a.toFixed(2), +b.toFixed(2), (r.text || '').trim()]); aoProgresso((k + 1) / regioes.length); continue; }
+    const desde = palavras.length;
     for (const c of r.chunks || []) {
       const t = (c.text || '').trim(); if (!t) continue;
       // o Whisper às vezes entra em ciclo numa letra ("Rrrrrr…" com centenas de letras): não é fala
       if (/(\p{L})\1{5,}/iu.test(t) && t.length > 12) continue;
-      // ou numa palavra ("hum, hum, hum…" 200 vezes em 3 s): a partir da 5.ª igual seguida, não entra ("vai, vai, vai, vai!" fica)
-      const nn = w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), nt = nn(t);
-      if (nt && palavras.length >= 4 && palavras.slice(-4).every(w => nn(w.word) === nt)) continue;
       // os tempos do Whisper às vezes saltam para lá do pedaço que ouviu (no fim de uma cena: "Tchau." 20 s depois do fim); ficam dentro dele
       const fimR = s0 + x.length / SR;
       const i = Math.min(c.timestamp[0] + s0, fimR - 0.05), f = Math.min((c.timestamp[1] ?? c.timestamp[0]) + s0, fimR);
@@ -131,10 +129,29 @@ export async function transcrever(tf, audio, regioes, idioma, aoProgresso = () =
       if (/^[-‐‑]\p{L}/u.test(t) && ant && /\p{L}$/u.test(ant.word) && i - ant.end < 0.3) { ant.word += t; ant.end = +Math.max(f, ant.end).toFixed(3); continue; }
       palavras.push({ word: t, start: +i.toFixed(3), end: +Math.max(f, i + 0.05).toFixed(3), score: null });
     }
+    palavras.splice(desde, Infinity, ...semCiclos(palavras.slice(desde)));
     aoProgresso((k + 1) / regioes.length);
   }
   await asr.dispose?.();
   return { palavras, idioma, prob, descartadas };
+}
+
+/** O Whisper às vezes entra em ciclo: a mesma palavra ("hum, hum…" 200 vezes em 3 s) ou a mesma frase
+ * ("Eu estou me achando de um chão de banho." 20 vezes em 7 s). Fica a primeira vez; uma palavra só pode repetir-se
+ * até 4 vezes seguidas ("vai, vai, vai, vai!"), uma sequência de 2 a 12 palavras só uma vez a seguir à outra. */
+export function semCiclos(palavras) {
+  const nn = w => w.word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), k = palavras.map(nn), out = [];
+  const igual = (a, b, n) => { for (let j = 0; j < n; j++) if (k[a + j] !== k[b + j] || !k[a + j]) return false; return true; };
+  for (let p = 0; p < palavras.length;) {
+    let saltou = false;
+    for (let n = 1; n <= 12 && !saltou; n++) {
+      const minimo = n === 1 ? 5 : 3; // vezes seguidas para ser ciclo
+      let vezes = 1; while (p + (vezes + 1) * n <= k.length && igual(p, p + vezes * n, n)) vezes++;
+      if (vezes >= minimo) { const fica = n === 1 ? 4 : 1; out.push(...palavras.slice(p, p + fica * n)); p += vezes * n; saltou = true; }
+    }
+    if (!saltou) out.push(palavras[p++]);
+  }
+  return out;
 }
 
 /** Acerta os tempos das palavras. O Whisper do transformers.js marca-as em média 0,12 s (início) e 0,15 s (fim)
