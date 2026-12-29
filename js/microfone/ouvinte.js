@@ -3,6 +3,9 @@
 // Aqui não há ecrã nem rede: recebe o onnxruntime e os bytes do modelo, e devolve palavras com tempos.
 export const SR = 16000, PASSO = 160, JANELA = 400, BANDAS = 80;
 const N = 512, QUADRO = 0.04; // cada saída do codificador vale 4 quadros de 10 ms
+// Afinado na cena em português corrigida de ouvido e numa gravação em inglês: 30,7 → 28,5% e 11,1 → 10,1% de palavras diferentes.
+// CALAR: quanto custa ao modelo não escrever nada (sem isto come sílabas da fala corrida). NIVEL: dB a que se põe a fala alta.
+const CALAR = 1.5, NIVEL = -20;
 const MEIO = 0.4; // s sem mais letras para se dar uma palavra por acabada
 
 /** Os ficheiros .data do Kroko: blocos seguidos, cada um com o tamanho à frente (cabeçalho JSON, codificador, decodificador, juntor, símbolos). */
@@ -48,7 +51,7 @@ export class Ouvinte {
     u.T = meta(u.cod).x.shape[1]; u.recomecar(); return u;
   }
   recomecar() {
-    this.som = new Float32Array(SR * 4); this.base = 0; this.n = 0; this.quadro = 0; this.saidas = 0; this.simb = []; this.dadas = 0; this.y = [0, 0]; this.d = null; this.estado = {};
+    this.som = new Float32Array(SR * 4); this.base = 0; this.n = 0; this.quadro = 0; this.saidas = 0; this.simb = []; this.dadas = 0; this.y = [0, 0]; this.d = null; this.estado = {}; this.volumes = [];
     for (const m of this.cod.inputMetadata) if (m.name !== 'x') { const f = m.shape.map(v => typeof v === 'number' ? v : 1), t = f.reduce((a, b) => a * b, 1); this.estado[m.name] = new this.ort.Tensor(m.type, m.type === 'int64' ? new BigInt64Array(t) : new Float32Array(t), f); }
   }
   juntar(x) {
@@ -67,17 +70,24 @@ export class Ouvinte {
   async bloco() {
     const { ort } = this, f = new Float32Array(this.T * BANDAS), ler = j => this.som[j - this.base];
     for (let i = 0; i < this.T; i++) bandas(ler, this.quadro + i, f, i * BANDAS);
+    const g = this.ganho(); for (let i = 0; i < f.length; i++) f[i] = Math.max(f[i] + g, -15.9424);
     const r = await this.cod.run({ x: new ort.Tensor('float32', f, [1, this.T, BANDAS]), ...this.estado }), e = r.encoder_out, [, S, D] = e.dims;
     for (const k in this.estado) this.estado[k] = r['new_' + k];
     this.d ??= (await this.dec.run({ y: new ort.Tensor('int64', BigInt64Array.from(this.y, BigInt), [1, 2]) })).decoder_out;
     for (let s = 0; s < S; s++) {
-      const l = (await this.jun.run({ encoder_out: new ort.Tensor('float32', e.data.slice(s * D, (s + 1) * D), [1, D]), decoder_out: this.d })).logit.data; let m = 0;
-      for (let i = 1; i < l.length; i++) if (l[i] > l[m]) m = i;
+      const l = (await this.jun.run({ encoder_out: new ort.Tensor('float32', e.data.slice(s * D, (s + 1) * D), [1, D]), decoder_out: this.d })).logit.data; let m = 0, melhor = l[0] - CALAR;
+      for (let i = 1; i < l.length; i++) if (l[i] > melhor) { m = i; melhor = l[i]; }
       if (m === 0 || m === 2) continue; // 0 = nada; 2 = desconhecido
       this.simb.push([this.simbolos[m], (this.saidas + s) * QUADRO]); this.y = [this.y[1], m];
       this.d = (await this.dec.run({ y: new ort.Tensor('int64', BigInt64Array.from(this.y, BigInt), [1, 2]) })).decoder_out;
     }
     this.saidas += S; this.quadro += 4 * S;
+  }
+  /** Quem fala longe do microfone ouve-se baixo: sobe-se (até 30 dB) para a fala alta dos últimos 10 s ficar em NIVEL. Em logaritmo, como as bandas. */
+  ganho() {
+    const V = this.volumes; for (let i = this.quadro * PASSO; i < Math.min(this.n, (this.quadro + 128) * PASSO); i += PASSO) { let e = 0; for (let k = i; k < i + PASSO; k++) e += (this.som[k - this.base] || 0) ** 2; V.push(e / PASSO); }
+    V.splice(0, V.length - 1000); const o = [...V].sort((a, b) => b - a), alto = o.slice(0, Math.ceil(o.length / 3)).reduce((s, v) => s + v, 0) / Math.ceil(o.length / 3);
+    return Math.max(0, Math.min(30, NIVEL - 10 * Math.log10(alto + 1e-10))) * Math.LN10 / 10;
   }
   colher(final) {
     const ate = this.saidas * QUADRO, todas = palavrasDe(this.simb), n = this.dadas; let k = todas.length;

@@ -62,6 +62,24 @@ test('sessão inteira com um ouvinte a fingir: duas frases, tempos reais, pontua
   assert.ok(Math.abs(d.frases[0].inicio - 1) < 0.2 && Math.abs(d.frases[1].inicio - 3.6) < 0.2, `${d.frases.map(f => f.inicio)}`);
   assert.ok(d.frases[1].palavras[0].intensidade > d.frases[0].palavras[0].intensidade); assert.ok(d.frases.every(f => f.palavras.every((w, i, a) => w.fim > w.inicio && (!i || w.inicio >= a[i - 1].inicio) && !('mostrada' in w))));
 });
+test('fala corrida, sem pausas: cada frase já está com a emoção antes de acabar, e fica um instante no ecrã', async () => {
+  const ws = Array.from({ length: 30 }, (_, i) => [`p${i}`, 1 + i * 0.3, 1.25 + i * 0.3]), x = new Float32Array(10.2 * SR); x.set(voz(140, 9), SR);
+  let t = 0, n = 0, dadas = 0, blocos = 0; const vista = new Map(), pedidos = [];
+  const s = new Sessao({ agora: () => t, aoErro: e => { throw e; }, aoMudar: () => { if (s.aberta) vista.set(s.aberta.id, s.aberta.emocao); },
+    pedirTexto: async (y, final) => { n += y.length; const antes = blocos; while ((blocos + 1) * 1.28 + 0.13 <= n / SR) blocos++; const ate = final ? n / SR : blocos * 1.28, todas = ws.filter(w => w[2] + 0.4 <= ate || final), palavras = todas.slice(dadas).map(w => ({ word: w[0], start: w[1] + 0.27, ultimo: w[2] })); dadas = todas.length; return { palavras, anterior: null, ate, pendente: !final, blocos: blocos - antes, ms: 1 }; },
+    pedirEmocao: async (id, y) => { pedidos.push([id, y.length / SR]); return { happy: 0.8, neutral: 0.2 }; } });
+  for (let i = 0; i < x.length; i += 800) { t = i / SR; s.receber(x.slice(i, i + 800)); await new Promise(r => setTimeout(r)); }
+  assert.ok(s.frases.length >= 3); assert.deepEqual([...vista.values()].slice(0, 3), ['alegria', 'alegria', 'alegria']);
+  assert.ok(pedidos.filter(p => p[0] === 'ao-vivo').every(p => p[1] <= 2.51));
+  for (let i = 1; i < s.frases.length; i++) assert.ok(s.frases[i].palavras[0].mostrada - s.frases[i - 1].palavras.at(-1).mostrada >= 0.399);
+  s.parar(); await s.acabar();
+});
+test('emoção: uma leitura curta com 99% não vale certeza se as leituras à volta não concordam', async () => {
+  const x = new Float32Array(7 * SR); x.set(voz(140, 1.4), SR); let t = 0;
+  const s = new Sessao({ agora: () => t, aoErro: e => { throw e; }, pedirTexto: fingir(), pedirEmocao: async id => id === 'ao-vivo' ? { neutral: 1 } : { sad: 0.99, neutral: 0.01 } });
+  for (let i = 0; i < x.length; i += 800) { t = i / SR; s.receber(x.slice(i, i + 800)); await new Promise(r => setTimeout(r)); } s.parar(); await s.acabar();
+  assert.ok(s.frases[0].medidas.emocao_probabilidades.tristeza < 0.6); assert.equal(s.frases[0].medidas.emotion2vec_bruto.sad, 0.99);
+});
 test('parar a meio de uma palavra: a sessão acaba e a última palavra fica', async () => {
   let t = 0; const s = new Sessao({ agora: () => t, aoErro: e => { throw e; }, pedirTexto: fingir(), pedirEmocao: async () => null }), x = new Float32Array(4.7 * SR); x.set(voz(140, 1.4), SR);
   for (let i = 0; i < x.length; i += 800) { t = i / SR; s.receber(x.slice(i, i + 800)); } s.parar(); await s.acabar(); assert.equal(s.frases.at(-1).palavras.at(-1).texto, 'cinco');

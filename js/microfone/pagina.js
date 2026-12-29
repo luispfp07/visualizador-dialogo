@@ -55,7 +55,7 @@ async function comecar() {
     pedirEmocao: async (id, x, a, b) => emocaoPronta ? (await emocao.pedir({ tipo: 'emocao', id, x, a, b }, [x.buffer])).emocao : null,
     aoMudar: ({ motivo, frase }) => {
       if (sessao !== s) return;
-      const f = s.frases.at(-1); if (motivo !== 'emocao' || frase === f) palco.mudar(s.frases, agora(), motivo);
+      palco.mudar(s.frases, agora(), motivo, frase);
       if (motivo === 'frase') $('transcricao').textContent = s.frases.at(-1).palavras.map(w => w.texto).join(' ');
     },
     aoErro: e => { console.error(e); avisar(`Uma passagem falhou: ${e.message}`); },
@@ -83,7 +83,7 @@ function quadro() {
 const virgula = v => v.toFixed(1).replace('.', ',');
 function medicoes(s) {
   const a = [...s.atrasos].sort((x, y) => x - y), q = v => +a[Math.round(v * (a.length - 1))].toFixed(2);
-  return a.length ? { transcricao: 'kroko-64', emocao: emocaoPronta, palavras: a.length, atraso_tipico_s: q(0.5), atraso_9_em_10_s: q(0.9), atraso_maximo_s: q(1), leitura_mediana_ms: Math.round(mediana(s.passagens)), leitura_maxima_ms: Math.round(Math.max(...s.passagens)), leituras: s.leituras } : null;
+  return a.length ? { transcricao: 'kroko-64', emocao: emocaoPronta, palavras: a.length, atraso_tipico_s: q(0.5), atraso_9_em_10_s: q(0.9), atraso_maximo_s: q(1), leitura_mediana_ms: Math.round(mediana(s.passagens)), leitura_maxima_ms: Math.round(Math.max(...s.passagens)), emocao_mediana_ms: Math.round(mediana(s.temposEmocao) ?? 0), emocoes_lidas: s.temposEmocao.length, leituras: s.leituras } : null;
 }
 
 function wav(x) {
