@@ -1,23 +1,21 @@
 <!DOCTYPE html>
 <meta charset="utf-8"><title>Simulação do atraso</title>
 <script type="module">
-// Mede o atraso com fala a sério e leituras do Whisper a sério, mas com relógio simulado: cada leitura custa
-// base + porToken × palavras segundos (a máquina de teste é lenta de mais para medir ao vivo). Serve para comparar versões.
+// Mede o atraso com fala a sério e o modelo a sério, mas com relógio simulado: cada bloco de 1,28 s de som custa `custo` segundos.
+// Serve para comparar versões numa máquina mais lenta ou mais rápida do que a do Luís.
 import { Sessao } from '../../js/microfone/sessao.js';
-window.simular = async ({ x, tamanho = 'base', base = 0.5, porPalavra = 0.05, idioma = 'pt' }) => {
+window.simular = async ({ x, custo = 0.3, idioma = 'pt' }) => {
   const w = new Worker('../../js/microfone/ouvir.js', { type: 'module' }), pedir = m => new Promise((a, b) => { w.onmessage = ({ data }) => { if (data.tipo === 'erro') b(new Error(data.mensagem)); else if (['pronto', 'texto'].includes(data.tipo)) a(data); }; w.postMessage(m); });
-  await pedir({ tipo: 'preparar', papel: 'texto', tamanho, dispositivo: 'wasm', local: '/models/' });
-  let t = 0, trabalho = null, passagens = []; const som = Float32Array.from(x), mudadas = { vistas: 0, corrigidas: 0 };
+  await pedir({ tipo: 'preparar', papel: 'texto', idioma, local: '/models/' });
+  let t = 0, trabalho = null, pend = null; const som = Float32Array.from(x), respirar = () => new Promise(r => setTimeout(r));
   const s = new Sessao({ agora: () => t, aoErro: e => { throw e; }, pedirEmocao: async () => null,
-    pedirTexto: y => new Promise(r => { const dur = y.length / 16000; trabalho = pedir({ tipo: 'texto', x: y, idioma }).then(m => { const ms = base + porPalavra * m.palavras.length; passagens.push([+t.toFixed(1), +dur.toFixed(1), m.palavras.length, +ms.toFixed(2)]); return { fim: t + ms, solta: () => r({ palavras: m.palavras, ms: ms * 1000 }) }; }); }) });
-  const visto = new Map(); let pend = null; const respirar = () => new Promise(r => setTimeout(r));
-  for (let i = 0; i < som.length + 16000 * 8; i += 800) {
+    pedirTexto: (y, final) => new Promise(r => { trabalho = pedir({ tipo: 'texto', x: y, final }).then(m => ({ fim: t + custo * m.blocos, solta: () => r(m) })); }) });
+  for (let i = 0; i < som.length + 16000 * 4; i += 800) {
     t = (i + 800) / 16000; if (i < som.length) s.receber(som.slice(i, i + 800)); else if (!s.parada) s.parar();
     for (let k = 0; k < 4; k++) { if (trabalho) { pend = await trabalho; trabalho = null; } if (pend && pend.fim <= t) { const p = pend; pend = null; p.solta(); await respirar(); } else break; }
-    for (const f of s.frases) for (const p of f.palavras || []) { const n = p.texto.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); if (!visto.has(p.k)) visto.set(p.k, n); else if (visto.get(p.k) !== n) { visto.set(p.k, n); mudadas.corrigidas++; } }
   }
-  mudadas.vistas = visto.size; const a = [...s.atrasos].sort((p, q) => p - q), q = v => +a[Math.floor(v * (a.length - 1))].toFixed(2); w.terminate();
-  return { palavras: a.length, tipico: q(0.5), p90: q(0.9), max: q(1), mudadas, passagens, texto: s.frases.map(f => f.palavras.map(p => p.texto).join(' ')) };
+  const a = [...s.atrasos].sort((p, q) => p - q), q = v => +a[Math.floor(v * (a.length - 1))].toFixed(2); w.terminate();
+  return { palavras: a.length, tipico: q(0.5), p90: q(0.9), max: q(1), bloco_real_ms: Math.round([...s.passagens].sort((a, b) => a - b)[s.passagens.length >> 1]), dialogo: s.dialogo(idioma) };
 };
 window.pronto = true;
 </script>
