@@ -1,0 +1,28 @@
+/* Página do microfone: o palco ocupa o ecrã, os comandos ficam numa barra em baixo. */
+*{box-sizing:border-box}
+body{margin:0;background:var(--cor-palco-fundo);color:var(--cor-camara-texto);font:var(--peso-normal) var(--tipo-16)/var(--entrelinha-corpo) var(--tipo-interface)}
+main{height:100dvh;display:grid;grid-template-rows:1fr auto}
+#palco{grid-area:1/1;position:relative;min-height:0;overflow:hidden}
+#palco .stage{position:absolute;inset:0;width:100%;height:100%}
+#inicio{grid-area:1/1;align-self:center;justify-self:center;width:min(560px,100% - var(--esp-7));z-index:1}
+#inicio h2{font-size:var(--tipo-38);line-height:1.1;margin:0 0 var(--esp-4);text-wrap:balance}
+#inicio p{margin:0 0 var(--esp-5);max-width:60ch}
+.nota,#medidor,#estado{color:var(--cor-camara-texto-secundario);font-size:var(--tipo-14)}
+.campos{display:flex;flex-wrap:wrap;gap:var(--esp-4);margin-bottom:var(--esp-4);align-items:end}
+.campos label{display:grid;gap:var(--esp-1);font-size:var(--tipo-14)}
+.campos .caixa{display:flex;align-items:center;gap:var(--esp-2);min-height:var(--esp-alvo-min)}
+.caixa input{width:20px;height:20px;accent-color:var(--cor-camara-texto)}
+select,button{font:inherit;min-height:var(--esp-alvo-min);padding:0 var(--esp-4);border:var(--traco-fino) solid var(--cor-camara-borda);border-radius:var(--raio-controlo);background:var(--cor-camara-fundo-controlo);color:var(--cor-camara-texto)}
+button{cursor:pointer;font-weight:var(--peso-forte)}
+button.principal{background:var(--cor-camara-selecao-fundo);color:var(--cor-camara-selecao-texto);border-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--cor-camara-foco);outline-offset:2px}
+#barra{grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2) var(--esp-4);padding:var(--esp-3) var(--esp-5);background:var(--cor-camara-fundo);border-top:var(--traco-fino) solid var(--cor-camara-linha)}
+#barra p{margin:0}
+#falar{min-width:112px}
+#medidor{margin-left:auto;font-variant-numeric:var(--tipo-numeros)}
+#nivel{width:96px;height:6px;border-radius:var(--raio-pilula);background:var(--cor-camara-linha);overflow:hidden}
+#nivel i{display:block;height:100%;background:var(--cor-camara-texto);transform-origin:0 50%;transform:scaleX(0)}
+#aviso{grid-area:1/1;align-self:start;justify-self:center;margin:var(--esp-5);padding:var(--esp-3) var(--esp-4);max-width:60ch;background:var(--cor-camara-fundo-controlo);border:var(--traco-fino) solid var(--cor-camara-borda);border-radius:var(--raio-cartao);z-index:2}
+[hidden]{display:none!important}
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}

@@ -74,7 +74,7 @@ export function regioesDeFala(segs, extra = []) {
 }
 
 // frases que o Whisper escreve em silêncios ou ruídos curtos
-const INVENTADAS = /^(thank you|thanks for watching|thank you for watching|bye|you|obrigad[oa]|legendas pela comunidade.*|gracias|merci|tchau|tchau, tchau)[.!]*$/i;
+export const INVENTADAS = /^(thank you|thanks for watching|thank you for watching|bye|you|obrigad[oa]|legendas pela comunidade.*|gracias|merci|tchau|tchau, tchau)[.!]*$/i;
 
 export const LINGUAS = { pt: 'portuguese', en: 'english', es: 'spanish', fr: 'french' };
 

@@ -45,3 +45,11 @@ Testes refeitos para a interface e o motor novos: node --test 37/37, fluxo 39/39
 - Tempos do Whisper que saltam para lá do pedaço ouvido ficam dentro dele (visto: "Tchau." 20 s depois do fim do vídeo).
 - Corrigido: saltar para além do fim de um vídeo mais curto que o diálogo puxava o tempo para o fim do vídeo.
 - Concordância com o caderno na Hereditary (o caderno também erra, ex.: "Hey, Dad." onde se diz "Peter."; não é verdade objetiva): texto 94,7% (WER 5,3%), quem fala 91%, emoção 37/65, intensidade r = 0,88.
+
+## Microfone em tempo real (29 dez, protótipo)
+Página à parte, `microfone.html`, sem ligação a partir da app. Conceito escolhido pelo Luís: palavra a palavra, e a emoção afina a frase no fim.
+- `js/microfone/`: captura.js (16 kHz, sem ganho automático), medidas.js (volume, agudos, tom, força relativa a quem fala, deteção de fala), texto.js (uma palavra só aparece quando duas passagens do Whisper concordam; a última passagem corrige a frase), sessao.js (junta tudo, sem ecrã), palco.js (usa o motor sem o alterar; as letras deslizam entre composições), ouvir.js (dois trabalhadores: Whisper em WebGPU, emotion2vec+ no processador).
+- A barra mostra o atraso: do fim da palavra dita até ela aparecer. "Guardar som e texto" dá um .wav e um .dialogo.json que abrem na app.
+- A força usa pesos volume 0,40 / agudos 0,35 / tom 0,25 (nos vídeos o volume vale 0,20 porque a mistura do som iguala gritos e falas calmas).
+- Testes: `node --test testes/microfone.test.mjs`; com `testes/analise/servidor.mjs 8766 PASTA` a correr, `node testes/browser/microfone.mjs` (palco com um guião) e `node testes/analise/microfone.mjs SOM.wav 20 base wasm emocao` (ponta a ponta).
+- Por medir: tempo numa placa gráfica a sério (no contentor só há uma simulada, 37 s por passagem).
