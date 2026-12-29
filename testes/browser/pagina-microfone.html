@@ -10,7 +10,8 @@ import { Palco } from '../../js/microfone/palco.js';
 import { SR } from '../../js/microfone/medidas.js';
 await Promise.all([document.fonts.load('100px "Dito"', 'ABÇÃ'), document.fonts.load('100px "Dito Serif"', 'ABÇÃ')]);
 // [palavra, início, fim, volume, tom]
-const G = [['Onde',.5,.8,.1,140],['é',.8,.95,.08,140],['que',.95,1.15,.08,140],['tu',1.15,1.4,.1,150],['estiveste?',1.4,2.1,.4,210],
+const CORRIDA = new URLSearchParams(location.search).has('corrida');
+const G = CORRIDA ? 'bacalhau crocante com azeitonas, vazia maturada e uma mesa para nove pessoas, depois tempura de camarão com algas e maionese. E ainda queijos, salgadinhos caseiros e espumante para todos os que vierem'.split(' ').map((w, i) => [w, .6 + i * .32, .88 + i * .32, .1 + .2 * (i % 3 === 0), 140 + 30 * (i % 4)]) : [['Onde',.5,.8,.1,140],['é',.8,.95,.08,140],['que',.95,1.15,.08,140],['tu',1.15,1.4,.1,150],['estiveste?',1.4,2.1,.4,210],
   ['Eu',3.2,3.4,.05,130],['só',3.4,3.7,.05,130],['saí',3.7,4.1,.07,135],['um',4.1,4.3,.05,130],['bocadinho.',4.3,5,.05,120],
   ['São',9.6,9.9,.2,180],['três',9.9,10.4,.45,230],['da',10.4,10.6,.2,190],['manhã!',10.6,11.3,.5,240]];
 const EMO = [{ angry: .7, neutral: .3 }, { sad: .8, neutral: .2 }, { angry: .95, neutral: .05 }], DUR = 15, x = new Float32Array(DUR * SR);
@@ -19,9 +20,10 @@ let t = 0, n = 0, e = 0, ouvido = 0, blocos = 0, dadas = 0; const p = new Palco(
 const s = new Sessao({ agora: () => t, aoErro: e => { window.erro = String(e.stack); },
   pedirTexto: async (y, final) => { ouvido += y.length; const antes = blocos; while ((blocos + 1) * 1.28 + .13 <= ouvido / SR) blocos++; const fim = final ? ouvido / SR : blocos * 1.28, novas = G.filter((g, i) => i >= dadas && g[2] + .4 <= fim); dadas += novas.length;
     if (blocos > antes) await ate(t + 0.15); return { ms: 150, blocos: blocos - antes, ate: fim, anterior: dadas > novas.length ? G[dadas - novas.length - 1][0] : null, pendente: G.some((g, i) => i >= dadas && g[1] < fim), palavras: novas.map(g => ({ word: g[0], start: g[1] + .27, ultimo: g[2] })) }; },
-  pedirEmocao: async () => { const r = EMO[e++]; await ate(t + 0.5); return r; }, aoMudar: ({ motivo }) => p.mudar(s.frases, t, motivo) });
+  pedirEmocao: async id => { const r = CORRIDA ? { happy: .8, neutral: .2 } : id === 'ao-vivo' ? null : EMO[e++]; await ate(t + 0.5); return r; }, aoMudar: ({ motivo, frase }) => p.mudar(s.frases, t, motivo, frase) });
 const espera = []; const ate = q => new Promise(r => espera.push([q, r]));
 window.avancar = async alvo => { while (t < alvo - 1e-6) { t += 1 / 60; const m = Math.min(x.length, Math.round(t * SR)); if (m > n) { s.receber(x.slice(n, m)); n = m; } for (const q of espera.splice(0)) q[0] <= t ? q[1]() : espera.push(q); for (let i = 0; i < 6; i++) await null; await new Promise(r => setTimeout(r)); p.quadro(t, s.silencioDesde); } return t; };
 window.letras = () => p.motor.palco.letters.filter(o => +o.el.style.opacity > 0).map(o => { const r = o.el.getBoundingClientRect(); return [o.w.src.k + ':' + o.li, r.left + r.width / 2, r.bottom]; });
+window.noEcra = () => p.visivel && ({ id: p.visivel.id, emo: p.motor.frases.at(-1).emo, letras: letras().length, ks: [...new Set(p.motor.palco.letters.filter(o => +o.el.style.opacity > .5).map(o => o.w.src.k))], ax: p.motor.palco.letters.slice(0, 1).map(o => ({ ...o.ax })) });
 window.sessao = s; window.pronto = true;
 </script>
