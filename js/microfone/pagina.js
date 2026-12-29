@@ -51,7 +51,7 @@ async function comecar() {
   }
   palco.limpar();
   s = sessao = new Sessao({
-    agora, pedirTexto: (x, final) => texto.pedir({ tipo: 'texto', x, final }, [x.buffer]),
+    idioma: $('lingua').value, agora, pedirTexto: (x, final) => texto.pedir({ tipo: 'texto', x, final }, [x.buffer]),
     pedirEmocao: async (id, x, a, b) => emocaoPronta ? (await emocao.pedir({ tipo: 'emocao', id, x, a, b }, [x.buffer])).emocao : null,
     aoMudar: ({ motivo, frase }) => {
       if (sessao !== s) return;

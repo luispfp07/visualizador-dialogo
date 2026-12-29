@@ -4,6 +4,7 @@ import { medirJanela, Curvas, Forca, DetetorFala, SR } from '../js/microfone/med
 import { partir, decidirEmocao } from '../js/microfone/texto.js';
 import { abrirPacote, bandas, palavrasDe, BANDAS } from '../js/microfone/ouvinte.js';
 import { Sessao } from '../js/microfone/sessao.js';
+import { Momentos, letraSegura } from '../js/microfone/momentos.js';
 
 const H = t => t.split(' ').map((word, i) => ({ word, start: i * 0.3, end: i * 0.3 + 0.25 }));
 const T = ws => ws.map(w => w.word).join(' ');
@@ -83,4 +84,20 @@ test('emoção: uma leitura curta com 99% não vale certeza se as leituras à vo
 test('parar a meio de uma palavra: a sessão acaba e a última palavra fica', async () => {
   let t = 0; const s = new Sessao({ agora: () => t, aoErro: e => { throw e; }, pedirTexto: fingir(), pedirEmocao: async () => null }), x = new Float32Array(4.7 * SR); x.set(voz(140, 1.4), SR);
   for (let i = 0; i < x.length; i += 800) { t = i / SR; s.receber(x.slice(i, i + 800)); } s.parar(); await s.acabar(); assert.equal(s.frases.at(-1).palavras.at(-1).texto, 'cinco');
+});
+test('um salto de oitava do detetor de tom não parece vibrato; uma melodia verdadeira fica', () => {
+  const c = new Curvas(), n = 60, por = hz => { Object.assign(c, { db: Array(n).fill(-20), ag: Array(n).fill(-10), hz }); return c.medir(0, 0.6).variacao_tom_st; };
+  assert.ok(por(Array.from({ length: n }, (_, i) => i % 5 ? 150 : 300)) < 0.5); assert.ok(por(Array.from({ length: n }, (_, i) => 130 + i)) > 4);
+});
+test('vogal segura: encontra o som parado e não confunde com a boca a mexer', () => {
+  const som = mexe => { const x = new Float32Array(1.5 * SR); for (let i = 0; i < x.length; i++) for (let h = 1; h <= 12; h++) x[i] += 0.1 * Math.sin(2 * Math.PI * 140 * h * i / SR) / h ** (1.5 + mexe * Math.sin(2 * Math.PI * 4 * i / SR)); const c = new Curvas(); c.juntar(x); const q = c.sustento(0.1, 1.3); return q ? q.fim - q.ini : 0; };
+  assert.ok(som(0) > 1); assert.ok(som(0.9) < 0.3, `${som(0.9)}`);
+});
+test('a letra que se segura: a forte, ou a última se a palavra acabar nela', () => {
+  const l = (t, fim, id) => t[letraSegura(t, fim, id)] + letraSegura(t, fim, id);
+  assert.equal(l('não', true), 'ã1'); assert.equal(l('mesa', false), 'e1'); assert.equal(l('mesa', true), 'a3'); assert.equal(l('falar', false), 'a3'); assert.equal(l('quero', false), 'e2'); assert.equal(l('time', true, 'en'), 'i1'); assert.equal(letraSegura('hm', true), -1);
+});
+test('momentos: raros, espaçados, só em palavras com conteúdo', () => {
+  const m = new Momentos(), fala = Array.from({ length: 60 }, (_, i) => ({ word: 'casa', a: i * 0.4, b: i * 0.4 + 0.35, f: 0.5, tom: 140 })); for (const i of [20, 28, 40, 50]) fala[i].f = 0.95; fala[40].word = 'não';
+  const r = fala.map((p, i) => m.ler(p, fala.slice(Math.max(0, i - 3), i), fala.slice(i + 1, i + 4))); assert.deepEqual(r.flatMap((t, i) => t ? [[i, t]] : []), [[20, 'forte'], [50, 'forte']]);
 });
