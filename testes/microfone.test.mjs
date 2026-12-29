@@ -22,6 +22,16 @@ test('uma palavra só aparece quando duas passagens concordam, e nunca se repete
   f.passar(H('Eu não sei.')); assert.equal(T(f.abertas), 'Eu não');
   f.passar(H('Eu não sei o que')); f.passar(H('Eu não sei o que é isso.')); assert.equal(T(f.abertas), 'Eu não sei o que');
 });
+test('uma palavra já mostrada em que o Whisper muda de ideias não prende as seguintes', () => {
+  const f = new Fala(); f.passar(H('Eu não cei o')); f.passar(H('Eu não cei o que')); f.passar(H('Eu não sei o que é')); f.passar(H('Eu não cei o que é isso'));
+  assert.equal(T(f.abertas), 'Eu não cei o que é');
+});
+test('com 1 s de fala a seguir, a palavra entra sem esperar por acordo', () => { const f = new Fala(); f.passar(H('um dois três quatro cinco'), false, false, 1.6); assert.equal(T(f.abertas), 'um dois'); });
+test('cortar larga o som das frases fechadas e a frase aberta continua sem repetir palavras', () => {
+  const f = new Fala(); f.passar(H('Está bem. Vamos embora')); f.passar(H('Está bem. Vamos embora já')); assert.equal(T(f.abertas), 'Vamos embora');
+  const c = f.cortar(); assert.ok(c >= 0.55 && c <= 0.6, c); f.passar(H('Vamos embora já hoje')); assert.equal(T(f.abertas), 'Vamos embora já');
+});
+test('sem pontuação, uma fala longa fecha-se à força para as leituras não crescerem', () => { const f = new Fala(); f.passar(H('a b c d e f')); const r = f.passar(H('a b c d e f g'), false, true); assert.equal(T(r.frases[0]), 'a b c d e'); assert.ok(f.cortar() !== null); });
 test('a última passagem corrige a frase aberta', () => {
   const f = new Fala(); f.passar(H('Eu não cei o')); f.passar(H('Eu não cei o que'));
   const r = f.passar(H('Eu não sei o que é.'), true); assert.equal(T(r.frases[0]), 'Eu não sei o que é.'); assert.ok(r.mudou);

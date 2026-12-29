@@ -42,7 +42,7 @@ $('preparar').addEventListener('click', async () => {
 });
 
 async function comecar() {
-  $('falar').disabled = true; avisar(''); $('guardar').hidden = true;
+  $('falar').disabled = true; avisar(''); $('guardar').hidden = true; $('medidor').textContent = '';
   let s; t0 = 0;
   try {
     mic = await abrirMicrofone(x => { if (!s) return; if (!t0) t0 = performance.now() - 1000 * x.length / SR; s.receber(x); });
@@ -66,6 +66,7 @@ async function comecar() {
 async function parar() {
   const s = sessao; $('falar').disabled = true; $('estado').textContent = 'A acabar a última frase'; await mic.fechar(); mic = null; s.parar(); await s.acabar();
   $('falar').textContent = 'Falar'; $('falar').disabled = false; $('estado').textContent = s.frases.length ? `${s.frases.length} ${s.frases.length === 1 ? 'frase' : 'frases'} em ${seg(s.t)}` : 'Não ouvi nenhuma frase'; $('guardar').hidden = !s.frases.length;
+  const m = medicoes(s); $('medidor').textContent = m ? `Atraso típico ${virgula(m.atraso_tipico_s)} s · 9 em 10 palavras até ${virgula(m.atraso_9_em_10_s)} s · máximo ${virgula(m.atraso_maximo_s)} s${dispositivo === 'webgpu' ? '' : ' · sem placa gráfica'}` : '';
 }
 $('falar').addEventListener('click', () => mic ? parar() : comecar());
 
@@ -76,7 +77,14 @@ function quadro() {
   if (t - ultimo < 0.15 && t >= ultimo) return; ultimo = t;
   $('nivel').firstElementChild.style.transform = `scaleX(${mic ? Math.max(0, Math.min(1, ((s.curvas.db.at(-1) ?? -90) + 65) / 55)).toFixed(3) : 0})`;
   if (mic && !$('falar').disabled) $('estado').textContent = s.aFalar ? 'A ouvir-te' : s.falas.length ? 'A acabar a frase' : 'À espera que fales';
-  if (s.atrasos.length) $('medidor').textContent = `Atraso: ${seg(mediana(s.atrasos))} · cada passagem: ${seg(mediana(s.passagens) / 1000)} · ${dispositivo === 'webgpu' ? 'placa gráfica' : 'só processador'}`;
+  if (mic && s.atrasos.length) $('medidor').textContent = 'A medir o atraso; o resultado aparece no fim';
+}
+
+// O atraso vai do fim da palavra dita até ela aparecer. Só se mostra no fim: a meio, o número muda a cada palavra.
+const virgula = v => v.toFixed(1).replace('.', ',');
+function medicoes(s) {
+  const a = [...s.atrasos].sort((x, y) => x - y), q = v => +a[Math.round(v * (a.length - 1))].toFixed(2);
+  return a.length ? { dispositivo, transcricao: $('tamanho').value, emocao: emocaoPronta, palavras: a.length, atraso_tipico_s: q(0.5), atraso_9_em_10_s: q(0.9), atraso_maximo_s: q(1), leitura_mediana_ms: Math.round(mediana(s.passagens)), leitura_maxima_ms: Math.round(Math.max(...s.passagens)), leituras: s.leituras } : null;
 }
 
 function wav(x) {
@@ -87,6 +95,6 @@ function wav(x) {
 }
 $('guardar').addEventListener('click', () => {
   const s = sessao, nome = 'microfone-' + new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-'), d = s.dialogo($('lingua').value);
-  d.origem.medicoes = { dispositivo, atraso_mediano_s: +mediana(s.atrasos).toFixed(2), passagem_mediana_ms: Math.round(mediana(s.passagens)) };
+  d.origem.medicoes = medicoes(s);
   for (const [b, f] of [[wav(s.som.subarray(0, s.n)), nome + '.wav'], [new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' }), nome + '.dialogo.json']]) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = f; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 });

@@ -5,7 +5,9 @@ import { Curvas, Forca, DetetorFala, ritmoDe, SR } from './medidas.js';
 import { Fala, decidirEmocao } from './texto.js';
 import { acertarTempos } from '../analise/modelos.js';
 
-const PASSO_MIN = 0.35, FALA_MAX = 14; // s de som novo antes de voltar a perguntar; s de fala antes de largar o que já está fechado
+// s de som novo antes de voltar a perguntar; s de fala a partir dos quais se larga o som das frases já fechadas; s a partir dos
+// quais se fecha uma frase à força. O Whisper demora mais quanto mais fala relê: sem isto o atraso cresce sem parar numa fala corrida.
+const PASSO_MIN = 0.35, LARGAR = 4, FORCAR = 8;
 
 export class Sessao {
   /** pedirTexto(x) → { palavras, ms }; pedirEmocao(id, x, a, b) → rótulos ou null; agora() → s desde o início. */
@@ -13,7 +15,7 @@ export class Sessao {
     Object.assign(this, { pedirTexto, pedirEmocao, agora, aoMudar, aoErro });
     this.curvas = new Curvas(); this.forca = new Forca(); this.detetor = new DetetorFala();
     this.som = new Float32Array(SR * 30); this.n = 0; this.falas = []; this.ocupado = false; this.parada = false;
-    this.frases = []; this.aberta = null; this.nId = 1; this.k = 1; this.atrasos = []; this.passagens = []; this.emocoes = [];
+    this.frases = []; this.aberta = null; this.nId = 1; this.k = 1; this.atrasos = []; this.passagens = []; this.leituras = []; this.emocoes = [];
   }
   get t() { return this.n / SR; }
   get aFalar() { return this.detetor.ativo; }
@@ -41,10 +43,10 @@ export class Sessao {
     this.ocupado = true; f.ouvido = ate;
     try {
       const x = this.som.slice(Math.floor(f.ini * SR), Math.floor(ate * SR)), r = await this.pedirTexto(x);
-      this.passagens.push(r.ms);
+      this.passagens.push(r.ms); this.leituras.push([+ate.toFixed(1), +(ate - f.ini).toFixed(1), r.palavras.length, Math.round(r.ms)]); // quando, s de som, palavras, ms
       const certos = acertarTempos(r.palavras, x), hip = r.palavras.map((p, i) => ({ word: p.word, start: p.start + f.ini, end: p.end + f.ini, a: certos[i].start + f.ini, b: certos[i].end + f.ini }));
-      this.aplicar(f.fala.passar(hip, final), f.fala);
-      if (!final && ate - f.ini > FALA_MAX) { const c = f.fala.cortar(); if (c) f.ini = Math.min(c, ate - 0.2); else if (ate - f.ini > 28) { f.ini = ate - 1; f.fala = new Fala(); this.fecharAberta(); } }
+      this.aplicar(f.fala.passar(hip, final, ate - f.ini > FORCAR, ate), f.fala);
+      if (!final && ate - f.ini > LARGAR) { const c = f.fala.cortar(); if (c !== null) f.ini = Math.min(c, ate - 0.2); else if (ate - f.ini > 20) { f.ini = ate - 1; f.fala = new Fala(); this.fecharAberta(); } }
     } catch (e) { this.aoErro(e); }
     if (final) { this.falas.shift(); this.fecharAberta(); }
     this.ocupado = false; this.avancar();
