@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Microfone · protótipo · Visualizador de Diálogo</title>
+<meta name="theme-color" content="#0c0b0a">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<script src="js/isolar.js"></script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/palco.css">
+<link rel="stylesheet" href="css/microfone.css">
+</head>
+<body>
+<main>
+  <h1 class="so-leitor">Microfone, protótipo</h1>
+  <div id="palco" aria-hidden="true"></div>
+  <p id="transcricao" class="so-leitor" aria-live="polite"></p>
+  <section id="inicio" aria-labelledby="t-inicio">
+    <h2 id="t-inicio">Fala e vê a tua voz em letra</h2>
+    <p id="explica">Primeiro protótipo. Cada palavra aparece pouco depois de a dizeres, com a força da tua voz. A emoção chega no fim da frase. O som não sai deste computador.</p>
+    <div class="campos">
+      <label>Língua <select id="lingua"><option value="pt">Português</option><option value="en">Inglês</option></select></label>
+      <label>Transcrição <select id="tamanho"><option value="small">Mais certa (590 MB)</option><option value="base">Mais rápida (210 MB)</option></select></label>
+      <label class="caixa"><input type="checkbox" id="com-emocao" checked> Ler a emoção (650 MB)</label>
+    </div>
+    <p class="nota">Os modelos descarregam-se só na primeira vez. O da emoção é o mesmo da análise de vídeos: se já a usaste neste browser, não volta a descarregar.</p>
+    <button id="preparar" type="button" class="principal">Preparar</button>
+  </section>
+  <p id="aviso" role="alert" hidden></p>
+  <footer id="barra" hidden>
+    <button id="falar" type="button" class="principal" disabled>Falar</button>
+    <p id="estado" role="status">A preparar</p>
+    <div id="nivel" aria-hidden="true"><i></i></div>
+    <p id="medidor" title="Tempo entre acabares de dizer uma palavra e ela aparecer"></p>
+    <button id="guardar" type="button" hidden>Guardar som e texto</button>
+  </footer>
+</main>
+<script type="module" src="js/microfone/pagina.js"></script>
+</body>
+</html>
