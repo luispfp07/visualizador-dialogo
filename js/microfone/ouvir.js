@@ -43,7 +43,8 @@ async function transcrever(x, idioma) {
   let pico = 0; for (let i = 0; i + 160 <= x.length; i += 160) { let e = 0; for (let k = i; k < i + 160; k++) e += x[k] * x[k]; pico = Math.max(pico, e / 160); }
   const g = pico > 0 ? Math.min(31.6, Math.max(0.5, 0.1 / Math.sqrt(pico))) : 1, y = x.map(v => v * g), dur = x.length / SR;
   // sem limite, um ciclo do Whisper prendia tudo durante meio minuto
-  const r = await asr(y, { language: LINGUAS[idioma], task: 'transcribe', return_timestamps: 'word', max_new_tokens: Math.round(16 + 12 * dur) });
+  let r; try { r = await asr(y, { language: LINGUAS[idioma], task: 'transcribe', return_timestamps: 'word', max_new_tokens: Math.round(16 + 9 * dur) }); }
+  catch (e) { if (/non-empty array/.test(e.message)) return []; throw e; } // o Whisper não escreveu nada (o transformers.js dá erro em vez de vazio)
   const ditas = (r.chunks || []).filter(c => (c.text || '').trim());
   if (dur < 1.6 && (ditas.length > 1 + 8 * dur || INVENTADAS.test((r.text || '').trim()))) return [];
   const ws = [];
