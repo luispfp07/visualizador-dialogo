@@ -3,6 +3,7 @@
 // deslizam do sítio e da forma antigos para os novos, em vez de saltarem.
 import { criarMotor } from '../motor/motor.js';
 import { silabas } from './texto.js';
+import { mediana } from './medidas.js';
 
 const PAUSA = 1.5; // silêncio a partir do qual o texto desaparece (o mesmo dos vídeos)
 // O motor junta frases seguidas sem ponto final, até 16 palavras (nos vídeos, uma pausa não parte a fala). Ao vivo isso punha a frase
@@ -13,9 +14,14 @@ const suave = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 export function pedacos(f) {
   const L = []; f.palavras.forEach(w => { const u = L.at(-1); if (u && u.momento === !!w.momento) u.palavras.push(w); else L.push({ ...f, de: f, meio: L.length > 0, momento: !!w.momento, momento_tipo: w.momento_tipo ?? null, palavras: [w] }); }); return L;
 }
+/** O tom e a força das primeiras 60, 30 ou 12 palavras de uma pessoa, ou null se ainda não disse tantas. O tom dobra-se para perto do habitual dela. */
+export function modoDeFalar(L) {
+  const n = [60, 30, 12].find(k => L.length >= k); if (!n) return null; const P = L.slice(0, n), ref = mediana(P.map(w => w.medidas.tom_hz));
+  return P.map(w => { let h = w.medidas.tom_hz; if (h) { while (h > ref * Math.SQRT2) h /= 2; while (h < ref / Math.SQRT2) h *= 2; } return { tom_hz: h, intensidade_bruta: w.intensidade }; });
+}
 const limpo = w => w.texto.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
 /** Quantas palavras do início de b repetem o início de a (pelo menos duas, ou todas as que já se ouviram; senão 0). */
-export function repetidas(a, b) { let k = 0; while (k < b.palavras.length && k < a.palavras.length && limpo(a.palavras[k]) === limpo(b.palavras[k])) k++; return (k >= 2 || k === b.palavras.length) && !a.momento && !b.momento && b.palavras[0].mostrada - a.palavras.at(-1).mostrada < 6 ? k : 0; }
+export function repetidas(a, b) { let k = 0; while (k < b.palavras.length && k < a.palavras.length && limpo(a.palavras[k]) === limpo(b.palavras[k])) k++; return a.voz === b.voz && (k >= 2 || k === b.palavras.length) && !a.momento && !b.momento && b.palavras[0].mostrada - a.palavras.at(-1).mostrada < 6 ? k : 0; }
 const chave = o => o.w.src.k + ':' + o.li;
 
 export class Palco {
@@ -29,10 +35,11 @@ export class Palco {
     this.proxima = todas[n0]?.palavras[0].mostrada ?? Infinity; this.visivel = fs.at(-1);
     if (motivo === 'emocao') { if (frase && frase !== this.visivel.de) return; this.ultimaMudanca = agora; }
     const st = this.motor.palco, k0 = this.escala(st), velhas = new Map(this.vazio ? [] : st.letters.map(o => [chave(o), { x: o.cx, y: o.cy, fs: o.fs * k0, ax: o.ax, cor: o.col }]));
-    // O modo de falar (que escolhe entre Dito e Dito Serif) aprende-se só com as frases anteriores: assim a letra não
-    // muda de família a meio de uma frase. Com menos de 12 palavras ouvidas, a voz conta como equilibrada.
-    const antes = fs.reduce((n, f) => n + (f.de === fs.at(-1).de ? 0 : f.palavras.length), 0), sabe = antes >= 12, u = fs.at(-1); let n = 0;
-    const perfil = (f, w) => sabe ? (f.de === u.de ? { ...w.medidas, tom_hz: null, intensidade_bruta: NaN } : { ...w.medidas, intensidade_bruta: w.intensidade }) : { ...w.medidas, tom_hz: null, intensidade_bruta: n++ % 2 ? 0.325 : 0.675 };
+    // O modo de falar (que escolhe entre Dito e Dito Serif) aprende-se com as frases anteriores de cada pessoa e só se revê às 12, 30 e 60
+    // palavras dela: a letra não muda de família a meio de uma frase, nem anda a saltar. Com menos de 12 palavras, conta como equilibrada.
+    const u = fs.at(-1), ditas = {}, vez = {}; for (const f of fs) if (f.de !== u.de) (ditas[f.voz] ??= []).push(...f.palavras);
+    const modos = Object.fromEntries(Object.entries(ditas).map(([v, L]) => [v, modoDeFalar(L)]));
+    const perfil = (f, w) => { const n = vez[f.voz] = (vez[f.voz] ?? -1) + 1, m = modos[f.voz]; return { ...w.medidas, ...(m ? m[n % m.length] : { tom_hz: null, intensidade_bruta: n % 2 ? 0.325 : 0.675 }) }; };
     this.motor.carregar({ frases: fs.map(f => ({ ...f, palavras: f.palavras.map((w, i) => ({ ...w, texto: f !== u && i === f.palavras.length - 1 ? w.texto + COLA : w.texto, medidas: perfil(f, w), tom: w.medidas.tom_hz, inicio: w.mostrada, fim: w.mostrada + Math.max(0.05, w.prolongar >= 0 ? Math.min(w.fim - w.inicio, 0.25 * silabas(w.texto)) : w.fim - w.inicio), real: [w.inicio, w.fim] })) })), origem: {} });
     this.motor.frases.slice(0, -1).forEach(q => { const w = q.words.at(-1); if (w.raw.endsWith(COLA)) { w.raw = w.raw.slice(0, -1); w.text = w.text.slice(0, -1); } });
     // uma vogal segura não torna a frase lenta (senão todas as letras alargavam e ela não se notava); só depois do ritmo recupera a duração
@@ -44,6 +51,8 @@ export class Palco {
     ps.forEach(q => { const w = q.words[0]; if (q.src.meio && w.text !== w.raw.toUpperCase()) w.text = w.raw; });
     // as linhas partem pelas pausas da voz, não pela hora a que o computador acabou de ouvir cada palavra
     for (const q of ps) q.words.forEach((w, i) => { const s = q.words[i + 1]; w.brk = !!s && (s.src.real[0] - w.src.real[1] >= 0.12 || /[,.;:?!…]$/.test(w.text)); });
+    // interrupção: conta o silêncio verdadeiro entre as duas pessoas, não a hora do ecrã
+    if (ps.length > 1) ps.at(-2).end = p.start - (p.words[0].src.real[0] - ps.at(-2).words.at(-1).src.real[1]);
     p.until = Infinity; this.atual = p; p.fadeAt = this.fim;
     const nova = this.primeira !== null && this.primeira !== primeira && ps.length > 1;
     this.medirFluidez(ps, p, agora);

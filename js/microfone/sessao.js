@@ -3,6 +3,7 @@
 // em que cada palavra apareceu (mostrada), todos em segundos desde que se carregou em Falar.
 import { Curvas, Forca, DetetorFala, ritmoDe, mediana, SR } from './medidas.js';
 import { partir, decidirEmocao } from './texto.js';
+import { Vozes } from './vozes.js';
 import { Momentos, letraSegura } from './momentos.js';
 import { acertarTempos } from '../analise/modelos.js';
 
@@ -13,19 +14,22 @@ const PAUSA = 0.8, RESPIRO = 0.4, JANELA = 2.5, TARDE = { inicio: 0.27, fim: 0, 
 // SEGURA: s com a boca parada no mesmo som (e vezes o habitual de quem fala) para a letra se prolongar. Nas gravações de teste: 2% das palavras a falar, 30% a cantar.
 // SUSSURRO: parte da frase sem voz e dB abaixo do habitual. Fala baixa tem voz, por isso não conta. ESPERA: s que um momento fica sozinho no ecrã.
 const SEGURA = { s: 0.45, vezes: 2.2 }, SUSSURRO = { sem_voz: 0.68, abaixo: 10 }, ESPERA = 0.9;
+// UNIDADE: pausa (s) que separa duas unidades de fala e duração máxima de cada uma. SABER: s que as primeiras palavras depois de uma pausa (≥ 0,3 s) esperam para se saber de quem são.
+const UNIDADE = { pausa: 0.15, max: 2 }, SABER = { s: 0.4, pausa: 0.3 };
 
 /** Média pesada de leituras da emoção: [[peso, rótulos]]. */
 function media(L) { const o = {}, s = L.reduce((a, q) => a + q[0], 0); for (const [p, r] of L) for (const k in r) o[k] = (o[k] || 0) + p * r[k] / s; return o; }
 
 export class Sessao {
   /** pedirTexto(x, final) → { palavras, anterior, ate, pendente, blocos, ms }; pedirEmocao(id, x, a, b) → rótulos ou null; agora() → s desde o início. */
-  constructor({ idioma = 'pt', pedirTexto, pedirEmocao, agora, aoMudar = () => {}, aoErro = () => {} }) {
-    Object.assign(this, { idioma, pedirTexto, pedirEmocao, agora, aoMudar, aoErro });
-    this.curvas = new Curvas(); this.forca = new Forca(); this.detetor = new DetetorFala();
+  constructor({ idioma = 'pt', vozes = 9, pedirTexto, pedirEmocao, pedirVoz = null, agora, aoMudar = () => {}, aoErro = () => {} }) {
+    Object.assign(this, { idioma, pedirTexto, pedirEmocao, pedirVoz, agora, aoMudar, aoErro });
+    this.curvas = new Curvas(); this.forcas = {}; this.vozes = new Vozes(vozes); this.unidade = null; this.quem = 'A'; this.vozDesde = 0; this.temposVoz = []; this.detetor = new DetetorFala();
     this.som = new Float32Array(SR * 30); this.n = 0; this.enviado = 0; this.ocupado = false; this.parada = false; this.acabada = false;
     this.abertas = []; this.frases = []; this.aberta = null; this.nId = 1; this.k = 1; this.atrasos = []; this.passagens = []; this.leituras = []; this.porLer = []; this.aLer = false; this.novo = false; this.temposEmocao = []; this.sentidas = []; this.animo = null;
     this.ditas = []; this.nSom = 0; this.nMomento = 0; this.momentos = new Momentos(); this.parados = [];
   }
+  forca(voz) { return this.forcas[voz] ??= new Forca(); }
   get t() { return this.n / SR; }
   get aFalar() { return this.detetor.ativo; }
   /** Quando acabou a última frase (tempo real), ou null se ainda há fala por ler. */
@@ -46,33 +50,68 @@ export class Sessao {
     try {
       const r = await this.pedirTexto(x, final);
       if (r.blocos) { this.passagens.push(r.ms); this.leituras.push([+r.ate.toFixed(1), r.blocos, r.palavras.length, Math.round(r.ms)]); } // s ouvidos, blocos, palavras, ms
-      this.entrar(r); if (r.blocos && !final) { this.novo = true; this.lerEmocao(); }
+      this.receberPalavras(r); await this.identificar(r.novas); this.entrar(r); if (r.blocos && !final) { this.novo = true; this.lerEmocao(); }
     } catch (e) { this.aoErro(e); }
     if (final) { this.abertas = []; this.fecharAberta(); this.acabada = true; }
     this.ocupado = false; this.avancar();
   }
-  entrar({ palavras, anterior, ate, pendente }) {
+  receberPalavras(r) {
+    const { palavras, anterior } = r;
     // a pontuação chega às vezes no bloco seguinte ao da palavra
-    let mudou = false; const u = this.ultima;
-    if (u && anterior && anterior !== u.word) { u.word = anterior; const w = (this.aberta || this.frases.at(-1)).palavras.at(-1); w.texto = anterior; mudou = true; }
+    const u = this.ultima; r.mudou = false; r.novas = [];
+    if (u && anterior && anterior !== u.word) { u.word = anterior; const w = (this.aberta || this.frases.at(-1)).palavras.at(-1); w.texto = anterior; r.mudou = true; }
     if (palavras.length) {
       const a = Math.max(0, palavras[0].start - 1), som = this.som.subarray(Math.floor(a * SR), this.n);
       const hip = palavras.map((p, i) => ({ word: p.word, start: p.start - a, end: Math.max(p.start - a + 0.05, Math.min(p.ultimo, (palavras[i + 1]?.start ?? Infinity) - TARDE.inicio) - a) }));
       let ant = this.ultima?.b0 ?? 0;
       acertarTempos(hip, som, TARDE).forEach((p, i) => {
         const ini = Math.max(ant, p.start + a), nova = { word: palavras[i].word, a: ini, b: Math.max(p.end + a, ini + 0.05), segura: -1, momento: null, mostrada: null }; nova.b0 = ant = nova.b;
-        this.ditas.push(nova); this.ultima = nova;
-        if (this.abertas.length && nova.a - this.abertas.at(-1).b >= PAUSA) { this.notar(ate, pendente, true); this.fechar(this.abertas.splice(0)); }
-        this.abertas.push(nova);
+        let U = this.unidade; const q = U?.ws.at(-1);
+        if (!U || nova.a - q.b0 >= UNIDADE.pausa || nova.b - U.ws[0].a > UNIDADE.max || /[.?!…]$/.test(q.word)) U = this.unidade = { ws: [], voz: null, antes: U?.voz ?? this.quem, pausa: !U || nova.a - q.b0 >= SABER.pausa, ouvida: 0 };
+        U.ws.push(nova); nova.u = U; r.novas.push(nova); this.ultima = nova;
       });
     }
+  }
+  /** Lê a voz das unidades que cresceram. Só se espera pela resposta quando alguém recomeça a falar: aí pode ser outra pessoa. */
+  async identificar(novas) {
+    if (!this.pedirVoz) return; const L = new Set(novas.map(p => p.u)), esperas = [];
+    for (const U of L) { const nova = !U.ouvida && U.pausa; U.ouvida++; const p = this.lerVoz(U); if (nova) esperas.push(p); }
+    if (esperas.length) await Promise.race([Promise.all(esperas), new Promise(q => setTimeout(q, SABER.s * 1000))]);
+  }
+  async lerVoz(U) {
+    const a = Math.max(0, U.ws[0].a - 0.05), b = Math.min(this.t, Math.max(U.ws.at(-1).b + 0.05, a + 0.5)), m = this.curvas.medir(a, b); if (m.vozeado !== null && m.vozeado < 1 - SUSSURRO.sem_voz) return; // um sussurro não tem impressão: fica de quem falava
+    const t = performance.now(); let e; try { e = await this.pedirVoz(this.som.slice(Math.floor(a * SR), Math.floor(b * SR))); } catch (x) { return this.aoErro(x); }
+    this.temposVoz.push(performance.now() - t); if (!e) return;
+    const voz = this.vozes.ler(U, e, b - a - 0.1); const antes = U.voz ?? U.antes; U.voz = voz; if (voz !== antes) this.trocarVoz(U);
+  }
+  vozDe(p) { return p.u.voz ?? p.u.antes; }
+  /** A voz de uma unidade ficou a saber-se (ou mudou) já com as palavras no ecrã. */
+  trocarVoz(U) {
+    if (this.unidade !== U && this.unidade.voz === null) this.unidade.antes = U.voz;
+    const F = this.frases.filter(f => f !== this.aberta && f.unidades.size === 1 && f.unidades.has(U) && f.voz !== U.voz); F.forEach(f => { f.voz = U.voz; });
+    const vistas = this.abertas.length && this.aberta && this.abertas.some(p => p.u === U && p.mostrada !== null); if (vistas) this.separar(true); if (vistas || F.length) this.aoMudar({ motivo: 'palavras' });
+  }
+  /** Uma frase é de uma pessoa só: onde muda a voz, acaba. */
+  separar(refazer = false) {
+    for (;;) {
+      const A = this.abertas, i = A.findIndex((p, k) => k && this.vozDe(p) !== this.vozDe(A[k - 1])); if (i < 0) break;
+      const antes = A.splice(0, i); if (refazer) A.forEach(p => { if (p.mostrada !== null) p.mostrada = null; }); this.fechar(antes); // o resto volta a entrar, na voz certa
+    }
+    if (refazer && this.abertas.length) this.por(this.abertas);
+  }
+  entrar({ palavras, ate, pendente, mudou, novas }) {
+    for (const nova of novas) {
+      this.ditas.push(nova);
+      if (this.abertas.length && nova.a - this.abertas.at(-1).b >= PAUSA) { this.notar(ate, pendente, true); this.fechar(this.abertas.splice(0)); }
+      this.abertas.push(nova);
+    }
     if (this.notar(ate, pendente)) mudou = true;
-    const frases = partir(this.abertas); for (const ws of frases) this.fechar(ws);
+    const quantas = this.frases.length; this.separar(); const frases = partir(this.abertas); for (const ws of frases) this.fechar(ws);
     if (this.abertas.length && (palavras.length || mudou)) this.por(this.abertas);
     let calou = false;
     // só se fecha depois de lida toda a fala que se ouviu, e sem palavras a meio
     if (this.aberta && !this.aFalar && !pendente && ate >= this.detetor.ultimo && ate - this.ultima.b >= PAUSA) { if (this.notar(ate, false, true)) this.por(this.abertas); this.abertas = []; this.fecharAberta(); calou = true; }
-    if (mudou || palavras.length || calou) this.aoMudar({ motivo: frases.length || calou ? 'frase' : 'palavras' });
+    if (mudou || palavras.length || calou) this.aoMudar({ motivo: frases.length || calou || this.frases.length > quantas + 1 ? 'frase' : 'palavras' });
   }
   /** Letras seguras e momentos das palavras de que já se ouviu o suficiente. Devolve se mudou alguma que já estava no ecrã. */
   notar(ate, pendente, fecha = false) {
@@ -84,7 +123,7 @@ export class Sessao {
       if (p.mostrada !== null && (segura !== p.segura || b - p.b > 0.2)) mudou = true;
       Object.assign(p, { b, segura, medidas: this.curvas.medir(p.a, b) }); if (n) { this.parados.push(d); this.nSom = i + 1; }
     }
-    const ms = this.abertas.map(p => p.medidas), le = p => ({ word: p.word, a: p.a, b: p.b, f: this.forca.de(p.medidas, ms), tom: p.medidas.tom_hz });
+    const ms = this.abertas.map(p => p.medidas), le = p => ({ word: p.word, a: p.a, b: p.b, f: this.forca(this.vozDe(p)).de(p.medidas, ms), tom: p.medidas.tom_hz });
     for (; this.nMomento < D.length; this.nMomento++) {
       const i = this.nMomento, p = D[i], calado = fecha || !pendente && this.detetor.ultimo <= p.b + 0.15 ? this.t - p.b : 0; if (!D[i + 1] && calado < 0.35) break;
       p.momento = this.momentos.ler(le(p), D.slice(Math.max(0, i - 3), i).map(le), D.slice(i + 1, i + 4).map(le), calado);
@@ -96,7 +135,7 @@ export class Sessao {
   calou(t, b) { const c = this.curvas.db, i = Math.round(t * 100), pico = Math.max(...c.slice(Math.max(0, i - 30), i)); let n = 0; for (let k = i + 3; k < Math.min(c.length, b * 100, i + 60); k++) if (c[k] > pico - 25) n++; return n < 8; }
   palavra(p, todas) {
     p.k ??= this.k++;
-    return { k: p.k, texto: p.word, inicio: +p.a.toFixed(3), fim: +p.b.toFixed(3), intensidade: this.forca.de(p.medidas, todas), prolongar: p.segura, momento: !!p.momento, ...(p.momento && { momento_tipo: p.momento }), medidas: p.medidas, mostrada: p.mostrada };
+    return { k: p.k, texto: p.word, inicio: +p.a.toFixed(3), fim: +p.b.toFixed(3), intensidade: this.forca(this.vozDe(p)).de(p.medidas, todas), prolongar: p.segura, momento: !!p.momento, ...(p.momento && { momento_tipo: p.momento }), medidas: p.medidas, mostrada: p.mostrada };
   }
   /** Põe na frase aberta as palavras dadas; as que já estão no ecrã mantêm a hora a que apareceram, as novas entram uma a seguir à outra. */
   por(ws) {
@@ -107,21 +146,23 @@ export class Sessao {
       if (!p.k) this.atrasos.push(p.mostrada - p.b);
     });
     const palavras = ws.map(p => this.palavra(p, ms));
-    if (!this.aberta) { this.aberta = { id: 'm' + String(this.nId++).padStart(3, '0'), voz: 'A', emocao: 'neutro', emocao_mistura: { neutro: 1 }, momento: false, sussurro: false }; if (this.animo) this.vestir(this.aberta, this.animo); this.frases.push(this.aberta); }
-    Object.assign(this.aberta, { palavras, inicio: palavras[0].inicio, fim: palavras.at(-1).fim, ritmo: ritmoDe(palavras) });
+    const voz = this.vozDe(ws[0]);
+    if (voz !== this.quem) { this.quem = voz; this.vozDesde = ws[0].a; this.animo = null; } // a emoção de uma pessoa não passa para a outra
+    if (!this.aberta) { this.aberta = { id: 'm' + String(this.nId++).padStart(3, '0'), voz: this.vozDe(ws[0]), emocao: 'neutro', emocao_mistura: { neutro: 1 }, momento: false, sussurro: false }; if (this.animo) this.vestir(this.aberta, this.animo); this.frases.push(this.aberta); }
+    Object.assign(this.aberta, { palavras, inicio: palavras[0].inicio, fim: palavras.at(-1).fim, ritmo: ritmoDe(palavras), voz, unidades: new Set(ws.map(p => p.u)) });
     this.aberta.sussurro = this.sussurrada(this.aberta, 2);
   }
   /** Sussurro é a frase quase toda sem voz e bem mais baixa do que o habitual (se ainda não se conhece a voz, conta só a falta de voz). */
   sussurrada(f, minimo) {
-    const P = f.palavras, d = P.reduce((s, w) => s + w.fim - w.inicio, 0), sem = P.reduce((s, w) => s + (1 - (w.medidas.vozeado ?? 1)) * (w.fim - w.inicio), 0) / d, sabe = this.forca.ms.length >= 8;
-    return P.length >= (sabe ? minimo : 3) && sem >= SUSSURRO.sem_voz + (sabe ? 0 : 0.04) && (!sabe || mediana(this.forca.ms.map(m => m.volume_db)) - mediana(P.map(w => w.medidas.volume_db)) >= SUSSURRO.abaixo);
+    const P = f.palavras, d = P.reduce((s, w) => s + w.fim - w.inicio, 0), sem = P.reduce((s, w) => s + (1 - (w.medidas.vozeado ?? 1)) * (w.fim - w.inicio), 0) / d, ms = this.forca(f.voz).ms, sabe = ms.length >= 8;
+    return P.length >= (sabe ? minimo : 3) && sem >= SUSSURRO.sem_voz + (sabe ? 0 : 0.04) && (!sabe || mediana(ms.map(m => m.volume_db)) - mediana(P.map(w => w.medidas.volume_db)) >= SUSSURRO.abaixo);
   }
   fechar(ws) { this.por(ws); this.fecharAberta(); }
   fecharAberta() {
     const f = this.aberta; if (!f) return; this.aberta = null;
     f.sussurro = this.sussurrada(f, 1);
-    if (!f.sussurro) f.palavras.forEach(w => this.forca.aprender(w.medidas)); // o sussurro não é a voz habitual
-    f.palavras.forEach(w => { w.intensidade = this.forca.de(w.medidas); }); // já com esta frase no que se sabe da voz
+    if (!f.sussurro) f.palavras.forEach(w => this.forca(f.voz).aprender(w.medidas)); // o sussurro não é a voz habitual
+    f.palavras.forEach(w => { w.intensidade = this.forca(f.voz).de(w.medidas); }); // já com esta frase no que se sabe da voz
     f.fechada = this.agora();
     this.porLer.push(f); this.lerEmocao();
   }
@@ -130,7 +171,7 @@ export class Sessao {
     if (this.aLer) return; this.aLer = true;
     try {
       for (;;) {
-        const b = Math.min(this.t, this.detetor.ultimo + 0.2), a = Math.max(0, b - JANELA);
+        const b = Math.min(this.t, this.detetor.ultimo + 0.2), a = Math.max(0, this.vozDesde - 0.1, b - JANELA);
         if (this.novo && this.aFalar && !this.parada && b - a >= 1) { this.novo = false; await this.lerAgora(a, b); }
         else if (this.porLer.length) await this.lerFrase(this.porLer.shift());
         else break;
@@ -158,7 +199,7 @@ export class Sessao {
   /** O mesmo ficheiro que a análise de um vídeo dá, com os tempos reais: abre-se em Corrigir. */
   dialogo(idioma) {
     let ant = 0;
-    const frases = this.frases.filter(f => f.palavras?.length).map(f => { const { fechada, sentida, palavras, ...r } = f, o = { ...r, momento_tipo: null, pausa_antes: +Math.max(0, f.inicio - ant).toFixed(3), palavras: palavras.map(({ k, mostrada, ...w }) => ({ ...w, fim: Math.max(w.fim, w.inicio + 0.05) })), medidas: f.medidas || {} }; ant = f.fim; return o; });
-    return { formato: 'dialogo-voz', versao: 1, origem: { ficheiro: 'microfone', idioma, duracao: +this.t.toFixed(3), analise: 'microfone', criado: new Date().toISOString() }, vozes: [{ id: 'A' }], frases };
+    const frases = this.frases.filter(f => f.palavras?.length).map(f => { const { fechada, sentida, palavras, unidades, ...r } = f, o = { ...r, momento_tipo: null, pausa_antes: +Math.max(0, f.inicio - ant).toFixed(3), palavras: palavras.map(({ k, mostrada, ...w }) => ({ ...w, fim: Math.max(w.fim, w.inicio + 0.05) })), medidas: f.medidas || {} }; ant = f.fim; return o; });
+    return { formato: 'dialogo-voz', versao: 1, origem: { ficheiro: 'microfone', idioma, duracao: +this.t.toFixed(3), analise: 'microfone', criado: new Date().toISOString() }, vozes: [...new Set(frases.map(f => f.voz))].sort().map(id => ({ id })), frases };
   }
 }
