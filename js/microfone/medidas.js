@@ -10,42 +10,59 @@ const w = Float64Array.from({ length: JAN }, (_, i) => 0.5 - 0.5 * Math.cos(2 * 
 const autocorr = q => { const re = new Float64Array(N), im = new Float64Array(N); re.set(q); fft(re, im); for (let i = 0; i < N; i++) { re[i] = re[i] ** 2 + im[i] ** 2; im[i] = 0; } fft(re, im, true); return re; };
 const acJan = autocorr(w);
 
-/** Uma janela de 40 ms → { db, ag, hz } (hz = 0 sem voz). */
+// 16 bandas mel entre 100 e 5000 Hz: a forma do som, para saber se a boca está parada na mesma vogal
+const BANDAS = 16, bandaDe = Int8Array.from({ length: N / 2 + 1 }, (_, b) => { const m = f => Math.log(1 + f / 700), f = b * SR / N; return f < 100 || f >= 5000 ? -1 : Math.floor(BANDAS * (m(f) - m(100)) / (m(5000) - m(100))); });
+
+/** Uma janela de 40 ms → { db, ag, hz, forma } (hz = 0 sem voz; forma = dB por banda, sem o volume). */
 export function medirJanela(x) {
   let m = 0; for (let i = 0; i < JAN; i++) m += x[i]; m /= JAN;
   let e = 0; const re = new Float64Array(N), im = new Float64Array(N);
   for (let i = 0; i < JAN; i++) { const v = x[i] - m; e += v * v; re[i] = v * w[i]; }
   const db = 10 * Math.log10(e / JAN + 1e-10);
   fft(re, im);
-  let baixo = 1e-12, alto = 1e-12;
-  for (let b = 0; b <= N / 2; b++) { const f = b * SR / N, p = re[b] ** 2 + im[b] ** 2; if (f >= 50 && f < 1000) baixo += p; else if (f >= 1000 && f < 5000) alto += p; }
+  let baixo = 1e-12, alto = 1e-12; const forma = new Float32Array(BANDAS).fill(1e-10);
+  for (let b = 0; b <= N / 2; b++) { const f = b * SR / N, p = re[b] ** 2 + im[b] ** 2; if (bandaDe[b] >= 0) forma[bandaDe[b]] += p; if (f >= 50 && f < 1000) baixo += p; else if (f >= 1000 && f < 5000) alto += p; }
   for (let i = 0; i < N; i++) { re[i] = re[i] ** 2 + im[i] ** 2; im[i] = 0; }
   fft(re, im, true);
-  let hz = 0, melhor = 0;
+  let hz = 0, melhor = 0, harmonia = 0;
   const r = l => re[l] / re[0] / (acJan[l] / acJan[0]);
   if (re[0] > 1e-9) for (let l = Math.floor(SR / 500); l <= Math.ceil(SR / 75); l++) {
     const v = r(l); if (v < 0.5 || v < r(l - 1) || v < r(l + 1)) continue;
     const nota = v - 0.03 * Math.log2(l); // entre oitavas parecidas ganha a mais aguda
-    if (!hz || nota > melhor) { const a = r(l - 1), c = r(l + 1), d = a - 2 * v + c; melhor = nota; hz = SR / (l + (d ? 0.5 * (a - c) / d : 0)); }
+    if (!hz || nota > melhor) { const a = r(l - 1), c = r(l + 1), d = a - 2 * v + c; melhor = nota; harmonia = Math.min(1, v); hz = SR / (l + (d ? 0.5 * (a - c) / d : 0)); }
   }
-  return { db, ag: 10 * Math.log10(alto / baixo), hz };
+  let mf = 0; for (let i = 0; i < BANDAS; i++) mf += (forma[i] = Math.max(-40, 10 * Math.log10(forma[i]))) / BANDAS; for (let i = 0; i < BANDAS; i++) forma[i] -= mf;
+  return { db, ag: 10 * Math.log10(alto / baixo), hz, harmonia, forma };
 }
 
 /** Curvas que crescem com o som. O quadro i está centrado em i × 10 ms + 20 ms. */
 export class Curvas {
-  constructor() { this.db = []; this.ag = []; this.hz = []; this.resto = new Float32Array(0); }
+  constructor() { this.db = []; this.ag = []; this.hz = []; this.harm = []; this.mexe = []; this.formas = []; this.resto = new Float32Array(0); }
   juntar(x) {
     const y = new Float32Array(this.resto.length + x.length); y.set(this.resto); y.set(x, this.resto.length);
-    let i = 0; for (; i + JAN <= y.length; i += H) { const q = medirJanela(y.subarray(i, i + JAN)); this.db.push(q.db); this.ag.push(q.ag); this.hz.push(q.hz); }
+    let i = 0; for (; i + JAN <= y.length; i += H) { const q = medirJanela(y.subarray(i, i + JAN)); this.db.push(q.db); this.ag.push(q.ag); this.hz.push(q.hz); this.harm.push(q.harmonia); this.formas.push(q.forma); const v = this.formas.length > 6 ? this.formas.shift() : null; this.mexe.push(v ? v.reduce((s, x, k) => s + Math.abs(x - q.forma[k]), 0) / BANDAS : 99); }
     this.resto = y.slice(i);
+  }
+  /** O maior troço entre a e b em que a voz fica parada no mesmo som: { ini, fim } em segundos, ou null. */
+  sustento(a, b, mexe = 5) {
+    const i1 = Math.min(this.db.length, Math.round((b - 0.02) * 100)); let m = null, ini = -1, bom = -1, pico = -Infinity;
+    for (let i = Math.max(0, Math.round((a - 0.02) * 100)); i <= i1; i++) {
+      const ok = i < i1 && this.hz[i] > 0 && this.mexe[i] < mexe && this.db[i] > pico - 12;
+      if (ok) { if (ini < 0) { ini = i; pico = this.db[i]; } bom = i; pico = Math.max(pico, this.db[i]); }
+      else if (ini >= 0 && (i - bom > 3 || i === i1)) { if (!m || bom - ini > m[1] - m[0]) m = [ini, bom]; ini = -1; pico = -Infinity; }
+    }
+    return m && { ini: Math.max(a, m[0] / 100 - 0.04), fim: m[1] / 100 + 0.02 }; // a forma compara-se com a de 60 ms antes
   }
   medir(a, b) {
     const i0 = Math.max(0, Math.round((a - 0.02) * 100)), i1 = Math.max(i0 + 1, Math.min(this.db.length, Math.round((b - 0.02) * 100) + 1));
-    const db = this.db.slice(i0, i1); if (!db.length) return { volume_db: null, agudos_db: null, tom_hz: null, variacao_tom_st: 0 };
-    const pico = Math.max(...db), hz = [], ag = [];
+    const db = this.db.slice(i0, i1); if (!db.length) return { volume_db: null, agudos_db: null, tom_hz: null, variacao_tom_st: 0, vozeado: null };
+    const pico = Math.max(...db), ag = []; let hz = [], ha = 0, voz = 0;
+    for (let i = i0; i < i0 + db.length; i++) if (this.db[i] >= pico - 20) { ha++; if (this.hz[i] > 0) voz++; }
     for (let i = i0; i < i0 + db.length; i++) if (this.hz[i] > 0 && this.db[i] >= pico - 12) { hz.push(this.hz[i]); ag.push(this.ag[i]); }
+    // o tom salta às vezes uma oitava de um quadro para o outro: dobra-se para perto do tom da palavra, senão parece vibrato
+    const m = mediana(hz); hz = hz.map(v => { while (v > m * 1.5) v /= 2; while (v < m / 1.5) v *= 2; return v; });
     const q = [...hz].sort((x, y) => x - y), amp = q.length > 4 ? 12 * Math.log2(q[Math.floor(0.9 * (q.length - 1))] / q[Math.floor(0.1 * (q.length - 1))]) : 0;
-    return { volume_db: 10 * Math.log10(db.reduce((s, v) => s + 10 ** (v / 10), 0) / db.length), agudos_db: mediana(ag), tom_hz: mediana(hz), variacao_tom_st: +amp.toFixed(2) };
+    return { volume_db: 10 * Math.log10(db.reduce((s, v) => s + 10 ** (v / 10), 0) / db.length), agudos_db: mediana(ag), tom_hz: mediana(hz), variacao_tom_st: +amp.toFixed(2), vozeado: +(voz / ha).toFixed(3) };
   }
 }
 export const mediana = a => { const b = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : null; };
