@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { medirJanela, Curvas, Forca, DetetorFala, SR } from '../js/microfone/medidas.js';
-import { Fala, alinharInicio, decidirEmocao } from '../js/microfone/texto.js';
+import { partir, decidirEmocao } from '../js/microfone/texto.js';
+import { abrirPacote, bandas, palavrasDe, BANDAS } from '../js/microfone/ouvinte.js';
 import { Sessao } from '../js/microfone/sessao.js';
 
 const H = t => t.split(' ').map((word, i) => ({ word, start: i * 0.3, end: i * 0.3 + 0.25 }));
@@ -16,32 +17,19 @@ test('tom certo em vozes graves e agudas, sem trocar de oitava; ruído não tem 
 test('as curvas são iguais venha o som em que pedaços vier', () => {
   const x = voz(150, 0.5), a = new Curvas(), b = new Curvas(); a.juntar(x); for (let i = 0; i < x.length; i += 333) b.juntar(x.subarray(i, i + 333)); assert.deepEqual(a.db, b.db);
 });
-test('uma palavra só aparece quando duas passagens concordam, e nunca se repete', () => {
-  const f = new Fala();
-  assert.equal(f.passar(H('Eu não')).novas, 0);
-  f.passar(H('Eu não sei.')); assert.equal(T(f.abertas), 'Eu não');
-  f.passar(H('Eu não sei o que')); f.passar(H('Eu não sei o que é isso.')); assert.equal(T(f.abertas), 'Eu não sei o que');
+test('partir: a pontuação fecha a frase quando vem mais fala; a última palavra fica sempre aberta', () => {
+  const a = H('Está bem. Vamos embora.'), f = partir(a); assert.deepEqual(f.map(T), ['Está bem.']); assert.equal(T(a), 'Vamos embora.');
+  const b = H('um dois três quatro cinco seis sete oito nove dez onze'); assert.equal(partir(b)[0].length, 10); assert.equal(T(b), 'onze');
+  const c = H('um dois três quatro cinco seis, sete'); assert.equal(T(partir(c)[0]), 'um dois três quatro cinco seis,');
 });
-test('uma palavra já mostrada em que o Whisper muda de ideias não prende as seguintes', () => {
-  const f = new Fala(); f.passar(H('Eu não cei o')); f.passar(H('Eu não cei o que')); f.passar(H('Eu não sei o que é')); f.passar(H('Eu não cei o que é isso'));
-  assert.equal(T(f.abertas), 'Eu não cei o que é');
+test('bandas: um tom puro cai na banda certa, e silêncio dá o mínimo', () => {
+  const s = new Float32Array(BANDAS); bandas(i => Math.sin(2 * Math.PI * 1000 * i / SR), 5, s, 0); const m = s.indexOf(Math.max(...s)); assert.ok(m > 24 && m < 32, `${m}`);
+  bandas(() => 0, 5, s, 0); assert.ok(s.every(v => v < -15));
 });
-test('com 1 s de fala a seguir, a palavra entra sem esperar por acordo', () => { const f = new Fala(); f.passar(H('um dois três quatro cinco'), false, false, 1.6); assert.equal(T(f.abertas), 'um dois'); });
-test('cortar larga o som das frases fechadas e a frase aberta continua sem repetir palavras', () => {
-  const f = new Fala(); f.passar(H('Está bem. Vamos embora')); f.passar(H('Está bem. Vamos embora já')); assert.equal(T(f.abertas), 'Vamos embora');
-  const c = f.cortar(); assert.ok(c >= 0.55 && c <= 0.6, c); f.passar(H('Vamos embora já hoje')); assert.equal(T(f.abertas), 'Vamos embora já');
+test('símbolos → palavras: a pontuação junta-se à palavra, símbolos soltos não são palavras', () => {
+  assert.deepEqual(palavrasDe([['▁cam', 1], ['iso', 1.2], ['las', 1.4], ['.', 1.8], ['▁', 2], ['▁e', 2.2]]), [{ word: 'camisolas.', start: 1, ultimo: 1.4 }, { word: 'e', start: 2.2, ultimo: 2.2 }]);
 });
-test('sem pontuação, uma fala longa fecha-se à força para as leituras não crescerem', () => { const f = new Fala(); f.passar(H('a b c d e f')); const r = f.passar(H('a b c d e f g'), false, true); assert.equal(T(r.frases[0]), 'a b c d e'); assert.ok(f.cortar() !== null); });
-test('a última passagem corrige a frase aberta', () => {
-  const f = new Fala(); f.passar(H('Eu não cei o')); f.passar(H('Eu não cei o que'));
-  const r = f.passar(H('Eu não sei o que é.'), true); assert.equal(T(r.frases[0]), 'Eu não sei o que é.'); assert.ok(r.mudou);
-});
-test('o ponto fecha a frase só quando vem mais fala a seguir; a fechada não volta', () => {
-  const f = new Fala(); f.passar(H('Está bem. Vamos')); let r = f.passar(H('Está bem. Vamos embora')); assert.equal(T(r.frases[0]), 'Está bem.'); assert.equal(T(f.abertas), 'Vamos');
-  r = f.passar(H('Está bem. Vamos embora já.'), true); assert.deepEqual(r.frases.map(T), ['Vamos embora já.']);
-});
-test('se a última passagem vier vazia, o que já se viu fica', () => { const f = new Fala(); f.passar(H('Olá tudo')); f.passar(H('Olá tudo bem')); assert.equal(T(f.passar([], true).frases[0]), 'Olá tudo'); });
-test('alinharInicio tolera uma palavra diferente ou a mais', () => { assert.equal(alinharInicio(H('a b c'), H('a x c d')), 3); assert.equal(alinharInicio(H('a b c'), H('a b b c d')), 4); assert.equal(alinharInicio([], H('a')), 0); });
+test('pacote incompleto dá erro claro', () => { assert.throws(() => abrirPacote(new Uint8Array([9, 0, 0, 0, 1])), /incompleto/); });
 test('força: o normal vale 0,5, mais alto e agudo sobe, mais baixo desce', () => {
   const f = new Forca(), n = { volume_db: -30, agudos_db: -15, tom_hz: 120 }; for (let i = 0; i < 9; i++) f.aprender(n);
   assert.equal(f.de(n), 0.5); assert.ok(f.de({ volume_db: -18, agudos_db: -6, tom_hz: 165 }) > 0.85); assert.ok(f.de({ volume_db: -42, agudos_db: -22, tom_hz: 105 }) < 0.25);
@@ -54,13 +42,27 @@ test('emoção: as regras do caderno', () => {
   assert.deepEqual(decidirEmocao({ angry: 0.7, neutral: 0.25, sad: 0.05 }).mistura, { raiva: 0.74, neutro: 0.26 });
   const d = decidirEmocao({ sad: 0.3, neutral: 0.29, happy: 0.21, angry: 0.2 }); assert.equal(d.emocao, 'neutro'); assert.deepEqual(d.mistura, { neutro: 0.7, tristeza: 0.3 });
 });
-test('sessão inteira com um Whisper a fingir: duas frases, tempos reais, emoção no fim', async () => {
-  const x = new Float32Array(5 * SR); x.set(voz(140, 1.5), 1 * SR); x.set(voz(140, 1, 0.3), 3.6 * SR);
-  let t = 0, motivos = []; const s = new Sessao({ agora: () => t, aoErro: e => { throw e; }, aoMudar: m => motivos.push(m.motivo),
-    pedirTexto: async y => ({ ms: 1, palavras: H(['um', 'dois', 'três', 'quatro', 'cinco'].slice(0, Math.max(1, Math.floor((y.length / SR - 0.3) / 0.3))).join(' ')).map(w => ({ ...w, start: w.start + 0.3, end: w.end + 0.4 })) }), pedirEmocao: async () => ({ angry: 0.9, neutral: 0.1 }) });
+const G = [['um', 1.0, 1.3], ['dois', 1.4, 1.7], ['três.', 1.8, 2.4], ['quatro', 3.6, 4.0], ['cinco', 4.1, 4.6]];
+/** Um Ouvinte a fingir: blocos de 1,28 s, e o ponto só chega no bloco a seguir à palavra. */
+function fingir() {
+  let n = 0, dadas = 0, blocos = 0;
+  return async (y, final) => {
+    n += y.length; const antes = blocos; while ((blocos + 1) * 1.28 + 0.13 <= n / SR) blocos++; const ate = final ? n / SR : blocos * 1.28, todas = G.filter(g => g[2] + 0.4 <= ate || final), palavras = todas.slice(dadas).map((g, i, a) => ({ word: g[0].replace('.', i === a.length - 1 ? '' : '.'), start: g[1] + 0.27, ultimo: g[2] })), anterior = dadas && G[dadas - 1][0];
+    dadas = todas.length; return { palavras, anterior, ate, pendente: G.some((g, i) => i >= dadas && g[1] < ate), blocos: blocos - antes, ms: 1 };
+  };
+}
+test('sessão inteira com um ouvinte a fingir: duas frases, tempos reais, pontuação atrasada, emoção no fim', async () => {
+  const x = new Float32Array(7 * SR); x.set(voz(140, 1.4), 1 * SR); x.set(voz(140, 1, 0.3), 3.6 * SR);
+  let t = 0, motivos = []; const s = new Sessao({ agora: () => t, aoErro: e => { throw e; }, aoMudar: m => motivos.push(m.motivo), pedirTexto: fingir(), pedirEmocao: async () => ({ angry: 0.9, neutral: 0.1 }) });
   for (let i = 0; i < x.length; i += 800) { t = i / SR; s.receber(x.slice(i, i + 800)); await new Promise(r => setTimeout(r)); }
-  s.parar(); await s.acabar();
-  assert.equal(s.frases.length, 2); assert.equal(s.frases[0].emocao, 'raiva'); assert.equal(motivos.filter(m => m === 'emocao').length, 2);
-  const d = s.dialogo('pt'); assert.ok(Math.abs(d.frases[0].inicio - 1) < 0.2 && Math.abs(d.frases[1].inicio - 3.6) < 0.2, `${d.frases.map(f => f.inicio)}`);
-  assert.ok(d.frases[1].palavras[0].intensidade > d.frases[0].palavras[0].intensidade, JSON.stringify(d.frases.map(f => f.palavras.map(w => [w.inicio, w.fim, w.intensidade, w.medidas])))); assert.ok(d.frases.every(f => f.palavras.every((w, i, a) => w.fim > w.inicio && (!i || w.inicio >= a[i - 1].inicio) && !('mostrada' in w))));
+  assert.ok(s.silencioDesde > 4.4, 'a frase fecha com o silêncio, sem carregar em Parar');
+  s.parar(); await s.acabar(); const d = s.dialogo('pt');
+  assert.deepEqual(d.frases.map(f => f.palavras.map(w => w.texto).join(' ')), ['um dois três.', 'quatro cinco']);
+  assert.equal(s.frases[0].emocao, 'raiva'); assert.equal(motivos.filter(m => m === 'emocao').length, 2); assert.equal(s.atrasos.length, 5); assert.ok(Math.max(...s.atrasos) < 2, `${s.atrasos}`);
+  assert.ok(Math.abs(d.frases[0].inicio - 1) < 0.2 && Math.abs(d.frases[1].inicio - 3.6) < 0.2, `${d.frases.map(f => f.inicio)}`);
+  assert.ok(d.frases[1].palavras[0].intensidade > d.frases[0].palavras[0].intensidade); assert.ok(d.frases.every(f => f.palavras.every((w, i, a) => w.fim > w.inicio && (!i || w.inicio >= a[i - 1].inicio) && !('mostrada' in w))));
+});
+test('parar a meio de uma palavra: a sessão acaba e a última palavra fica', async () => {
+  let t = 0; const s = new Sessao({ agora: () => t, aoErro: e => { throw e; }, pedirTexto: fingir(), pedirEmocao: async () => null }), x = new Float32Array(4.7 * SR); x.set(voz(140, 1.4), SR);
+  for (let i = 0; i < x.length; i += 800) { t = i / SR; s.receber(x.slice(i, i + 800)); } s.parar(); await s.acabar(); assert.equal(s.frases.at(-1).palavras.at(-1).texto, 'cinco');
 });

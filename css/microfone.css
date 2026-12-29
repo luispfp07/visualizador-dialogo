@@ -7,6 +7,7 @@ main{height:100dvh;display:grid;grid-template-rows:1fr auto}
 #inicio{grid-area:1/1;align-self:center;justify-self:center;width:min(560px,100% - var(--esp-7));z-index:1}
 #inicio h2{font-size:var(--tipo-38);line-height:1.1;margin:0 0 var(--esp-4);text-wrap:balance}
 #inicio p{margin:0 0 var(--esp-5);max-width:60ch}
+.nota a{color:inherit}
 .nota,#medidor,#estado{color:var(--cor-camara-texto-secundario);font-size:var(--tipo-14)}
 .campos{display:flex;flex-wrap:wrap;gap:var(--esp-4);margin-bottom:var(--esp-4);align-items:end}
 .campos label{display:grid;gap:var(--esp-1);font-size:var(--tipo-14)}

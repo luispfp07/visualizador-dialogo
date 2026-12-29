@@ -15,9 +15,10 @@ const G = [['Onde',.5,.8,.1,140],['é',.8,.95,.08,140],['que',.95,1.15,.08,140],
   ['São',9.6,9.9,.2,180],['três',9.9,10.4,.45,230],['da',10.4,10.6,.2,190],['manhã!',10.6,11.3,.5,240]];
 const EMO = [{ angry: .7, neutral: .3 }, { sad: .8, neutral: .2 }, { angry: .95, neutral: .05 }], DUR = 15, x = new Float32Array(DUR * SR);
 for (const [, a, b, v, f] of G) for (let i = a * SR | 0; i < b * SR - 300; i++) for (let h = 1; h <= 12; h++) x[i] += v * Math.sin(2 * Math.PI * f * h * i / SR) / h ** (1.6 - v);
-let t = 0, n = 0, e = 0; const p = new Palco(document.getElementById('palco'));
+let t = 0, n = 0, e = 0, ouvido = 0, blocos = 0, dadas = 0; const p = new Palco(document.getElementById('palco'));
 const s = new Sessao({ agora: () => t, aoErro: e => { window.erro = String(e.stack); },
-  pedirTexto: async y => { const ini = s.falas[0].ini, fim = ini + y.length / SR, pronto = t + 0.6; await ate(pronto); return { ms: 600, palavras: G.filter(g => g[1] >= ini - .05 && g[2] <= fim + .02).map(g => ({ word: g[0], start: g[1] - ini + .12, end: g[2] - ini + .15 })) }; },
+  pedirTexto: async (y, final) => { ouvido += y.length; const antes = blocos; while ((blocos + 1) * 1.28 + .13 <= ouvido / SR) blocos++; const fim = final ? ouvido / SR : blocos * 1.28, novas = G.filter((g, i) => i >= dadas && g[2] + .4 <= fim); dadas += novas.length;
+    if (blocos > antes) await ate(t + 0.15); return { ms: 150, blocos: blocos - antes, ate: fim, anterior: dadas > novas.length ? G[dadas - novas.length - 1][0] : null, pendente: G.some((g, i) => i >= dadas && g[1] < fim), palavras: novas.map(g => ({ word: g[0], start: g[1] + .27, ultimo: g[2] })) }; },
   pedirEmocao: async () => { const r = EMO[e++]; await ate(t + 0.5); return r; }, aoMudar: ({ motivo }) => p.mudar(s.frases, t, motivo) });
 const espera = []; const ate = q => new Promise(r => espera.push([q, r]));
 window.avancar = async alvo => { while (t < alvo - 1e-6) { t += 1 / 60; const m = Math.min(x.length, Math.round(t * SR)); if (m > n) { s.receber(x.slice(n, m)); n = m; } for (const q of espera.splice(0)) q[0] <= t ? q[1]() : espera.push(q); for (let i = 0; i < 6; i++) await null; await new Promise(r => setTimeout(r)); p.quadro(t, s.silencioDesde); } return t; };

@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id), q = new URLSearchParams(location.se
 const local = (q.get('modelos') || '').startsWith('local:') ? q.get('modelos').slice(6) : null; // testes
 const seg = v => v.toFixed(1).replace('.', ',') + ' s', MB = v => Math.round(v / 1e6);
 const avisar = t => { $('aviso').textContent = t; $('aviso').hidden = !t; };
-let palco = null, texto = null, emocao = null, emocaoPronta = false, sessao = null, mic = null, t0 = 0, dispositivo = 'wasm';
+let palco = null, texto = null, emocao = null, emocaoPronta = false, sessao = null, mic = null, t0 = 0;
 const agora = () => (performance.now() - t0) / 1000;
 
 /** Um trabalhador que responde a um pedido de cada vez; os outros esperam. */
@@ -26,9 +26,7 @@ $('preparar').addEventListener('click', async () => {
   const de = (id, nome) => m => { linhas[id] = m.tipo === 'aquecer' ? `A aquecer ${nome}` : m.feito < m.total ? `${nome[0].toUpperCase() + nome.slice(1)}: ${MB(m.feito)} de ${MB(m.total)} MB` : `A abrir ${nome}`; if (!sessao) mostrar(); };
   mostrar();
   try {
-    const gpu = q.get('dispositivo') !== 'wasm' && navigator.gpu && await navigator.gpu.requestAdapter(); dispositivo = gpu ? 'webgpu' : 'wasm';
-    if (!gpu) avisar('Este browser não deixa usar a placa gráfica: as palavras vão chegar vários segundos depois. Experimenta no Chrome.');
-    texto = criar('texto', { tamanho: q.get('tamanho') || $('tamanho').value, dispositivo }, de('texto', 'a transcrição'));
+    $('lingua').disabled = true; texto = criar('texto', { idioma: $('lingua').value }, de('texto', 'a transcrição'));
     await texto.pronto;
     await Promise.all([document.fonts.load('100px "Dito"', 'ABÇÃ'), document.fonts.load('100px "Dito Serif"', 'ABÇÃ')]);
     palco = new Palco($('palco')); linhas.texto = 'Pronto';
@@ -38,13 +36,14 @@ $('preparar').addEventListener('click', async () => {
       emocao = criar('emocao', {}, de('emocao', 'a emoção'));
       emocao.pronto.then(() => { emocaoPronta = true; linhas.emocao = 'com emoção'; if (!sessao) mostrar(); }, e => { linhas.emocao = ''; avisar(`A emoção não abriu (${e.message}). O resto funciona.`); if (!sessao) mostrar(); });
     }
-  } catch (e) { avisar(`Não consegui preparar a transcrição: ${e.message}`); $('preparar').disabled = false; $('barra').hidden = true; }
+  } catch (e) { avisar(`Não consegui preparar a transcrição: ${e.message}`); $('preparar').disabled = false; $('lingua').disabled = false; $('barra').hidden = true; }
 });
 
 async function comecar() {
   $('falar').disabled = true; avisar(''); $('guardar').hidden = true; $('medidor').textContent = '';
   let s; t0 = 0;
   try {
+    await texto.pedir({ tipo: 'recomecar' });
     mic = await abrirMicrofone(x => { if (!s) return; if (!t0) t0 = performance.now() - 1000 * x.length / SR; s.receber(x); });
   } catch (e) {
     avisar(e.name === 'NotAllowedError' ? 'O browser não deixou usar o microfone. Autoriza-o no ícone à esquerda do endereço e carrega outra vez em Falar.' : e.name === 'NotFoundError' ? 'Não encontrei nenhum microfone neste computador.' : `Não consegui abrir o microfone: ${e.message}`);
@@ -52,7 +51,7 @@ async function comecar() {
   }
   palco.limpar();
   s = sessao = new Sessao({
-    agora, pedirTexto: x => texto.pedir({ tipo: 'texto', x, idioma: $('lingua').value }, [x.buffer]),
+    agora, pedirTexto: (x, final) => texto.pedir({ tipo: 'texto', x, final }, [x.buffer]),
     pedirEmocao: async (id, x, a, b) => emocaoPronta ? (await emocao.pedir({ tipo: 'emocao', id, x, a, b }, [x.buffer])).emocao : null,
     aoMudar: ({ motivo, frase }) => {
       if (sessao !== s) return;
@@ -66,7 +65,7 @@ async function comecar() {
 async function parar() {
   const s = sessao; $('falar').disabled = true; $('estado').textContent = 'A acabar a última frase'; await mic.fechar(); mic = null; s.parar(); await s.acabar();
   $('falar').textContent = 'Falar'; $('falar').disabled = false; $('estado').textContent = s.frases.length ? `${s.frases.length} ${s.frases.length === 1 ? 'frase' : 'frases'} em ${seg(s.t)}` : 'Não ouvi nenhuma frase'; $('guardar').hidden = !s.frases.length;
-  const m = medicoes(s); $('medidor').textContent = m ? `Atraso típico ${virgula(m.atraso_tipico_s)} s · 9 em 10 palavras até ${virgula(m.atraso_9_em_10_s)} s · máximo ${virgula(m.atraso_maximo_s)} s${dispositivo === 'webgpu' ? '' : ' · sem placa gráfica'}` : '';
+  const m = medicoes(s); $('medidor').textContent = m ? `Atraso típico ${virgula(m.atraso_tipico_s)} s · 9 em 10 palavras até ${virgula(m.atraso_9_em_10_s)} s · máximo ${virgula(m.atraso_maximo_s)} s` : '';
 }
 $('falar').addEventListener('click', () => mic ? parar() : comecar());
 
@@ -76,7 +75,7 @@ function quadro() {
   if (t0) palco.quadro(t, s.silencioDesde);
   if (t - ultimo < 0.15 && t >= ultimo) return; ultimo = t;
   $('nivel').firstElementChild.style.transform = `scaleX(${mic ? Math.max(0, Math.min(1, ((s.curvas.db.at(-1) ?? -90) + 65) / 55)).toFixed(3) : 0})`;
-  if (mic && !$('falar').disabled) $('estado').textContent = s.aFalar ? 'A ouvir-te' : s.falas.length ? 'A acabar a frase' : 'À espera que fales';
+  if (mic && !$('falar').disabled) $('estado').textContent = s.aFalar ? 'A ouvir-te' : s.aberta ? 'A acabar a frase' : 'À espera que fales';
   if (mic && s.atrasos.length) $('medidor').textContent = 'A medir o atraso; o resultado aparece no fim';
 }
 
@@ -84,7 +83,7 @@ function quadro() {
 const virgula = v => v.toFixed(1).replace('.', ',');
 function medicoes(s) {
   const a = [...s.atrasos].sort((x, y) => x - y), q = v => +a[Math.round(v * (a.length - 1))].toFixed(2);
-  return a.length ? { dispositivo, transcricao: $('tamanho').value, emocao: emocaoPronta, palavras: a.length, atraso_tipico_s: q(0.5), atraso_9_em_10_s: q(0.9), atraso_maximo_s: q(1), leitura_mediana_ms: Math.round(mediana(s.passagens)), leitura_maxima_ms: Math.round(Math.max(...s.passagens)), leituras: s.leituras } : null;
+  return a.length ? { transcricao: 'kroko-64', emocao: emocaoPronta, palavras: a.length, atraso_tipico_s: q(0.5), atraso_9_em_10_s: q(0.9), atraso_maximo_s: q(1), leitura_mediana_ms: Math.round(mediana(s.passagens)), leitura_maxima_ms: Math.round(Math.max(...s.passagens)), leituras: s.leituras } : null;
 }
 
 function wav(x) {
