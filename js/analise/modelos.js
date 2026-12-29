@@ -7,6 +7,8 @@ export const MODELOS = {
   whisper: { repo: 'onnx-community/whisper-small_timestamped', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, mb: 242 },
   emocao: { repo: 'Voldorn/emotion2vec-plus-large-onnx', ficheiro: 'emotion2vec_plus_large.onnx', mb: 649 },
   emocaoTexto: { repo: 'onnx-community/emotion-english-distilroberta-base-ONNX', dtype: 'q8', mb: 83 },
+  // português: xlm-emo-t (o do caderno), convertido para ONNX; ainda não publicado em lado nenhum, por isso desligado
+  emocaoTextoPt: { repo: 'local/xlm-emo-t', dtype: 'q8', mb: 279, ligado: false },
 };
 export const SR = 16000;
 const ROTULOS_E2V = ['angry', 'disgusted', 'fearful', 'happy', 'neutral', 'other', 'sad', 'surprised', 'unknown'];
@@ -198,8 +200,8 @@ export async function emocaoDoSom(ort, sessao, audio, trechos, minimo = 1.0, aoP
 const softmax = v => { const m = Math.max(...v), e = v.map(x => Math.exp(x - m)), s = e.reduce((a, b) => a + b, 0); return e.map(x => x / s); };
 
 /** Emoção lida no texto (só inglês, como no caderno). Devolve {texto: {rótulo: prob}}. */
-export async function emocaoDoTexto(tf, textos, aoProgresso = () => {}) {
-  const clf = await tf.pipeline('text-classification', MODELOS.emocaoTexto.repo, { dtype: MODELOS.emocaoTexto.dtype });
+export async function emocaoDoTexto(tf, textos, aoProgresso = () => {}, modelo = MODELOS.emocaoTexto) {
+  const clf = await tf.pipeline('text-classification', modelo.repo, { dtype: modelo.dtype });
   const r = {};
   for (let k = 0; k < textos.length; k++) {
     const s = textos[k];

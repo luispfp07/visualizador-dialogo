@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { analisar } from '../../js/analise/pipeline.js';
 import { MODELOS } from '../../js/analise/modelos.js';
 // experiências: WHISPER=repo[:dtype] troca o modelo de transcrição; ISOLAR=0 analisa sem isolar a voz
+if (process.env.TEXTO_PT === '1') MODELOS.emocaoTextoPt.ligado = true;
 if (process.env.WHISPER) { const [repo, q = 'q8'] = process.env.WHISPER.split(':'); MODELOS.whisper = { ...MODELOS.whisper, repo, dtype: { encoder_model: q, decoder_model_merged: q } }; }
 const require = createRequire('/tmp/b/npm/');
 const ort = require('onnxruntime-node');

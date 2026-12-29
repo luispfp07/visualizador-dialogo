@@ -94,8 +94,9 @@ WS, INFO_P = aw.palavras(json.loads(words_js), [tuple(t) for t in json.loads(tro
   // 5. emoção: som (emotion2vec) e, em inglês, texto
   const { emocoes, respostasTexto } = await etapa('emocao', async p => {
     // o texto primeiro: é um modelo pequeno, e assim o emotion2vec (650 MB) é o último a ocupar memória
-    const ingles = idioma === 'en' && textos.length;
-    const respostasTexto = ingles ? await emocaoDoTexto(tf, textos, x => p(0.2 * x)) : null;
+    const modeloTexto = idioma === 'en' ? MODELOS.emocaoTexto : idioma === 'pt' && MODELOS.emocaoTextoPt.ligado ? MODELOS.emocaoTextoPt : null;
+    const ingles = modeloTexto && textos.length; // (nome antigo: agora é "há modelo de texto para esta língua")
+    const respostasTexto = ingles ? await emocaoDoTexto(tf, textos, x => p(0.2 * x), modeloTexto) : null;
     const s = await sessao('emocao');
     const emocoes = await emocaoDoSom(ort, s, voz16, trechos, 1.0, x => p(ingles ? 0.2 + 0.8 * x : x), cancelado);
     await s.release?.();
@@ -109,7 +110,7 @@ WS, INFO_P = aw.palavras(json.loads(words_js), [tuple(t) for t in json.loads(tro
       ficheiro: nome, voz_isolada: isolar, analise: 'browser',
       idioma_detetado: intermedios.probIdioma ? { idioma, probabilidades: intermedios.probIdioma } : null,
       modelos: { transcricao: MODELOS.whisper.repo, vozes: `${MODELOS.segmentacao.repo} + ${MODELOS.vozes.repo}`, emocao: MODELOS.emocao.repo,
-        emocao_texto: respostasTexto ? MODELOS.emocaoTexto.repo : null, alinhamento: alinhador, isolamento: isolar ? 'htdemucs (onnx)' : null },
+        emocao_texto: respostasTexto ? (idioma === 'en' ? MODELOS.emocaoTexto.repo : MODELOS.emocaoTextoPt.repo) : null, alinhamento: alinhador, isolamento: isolar ? 'htdemucs (onnx)' : null },
       separacao_vozes: infoVozes,
     };
     paraPy(py, 'emo_js', emocoes); paraPy(py, 'txt_js', respostasTexto || {}); paraPy(py, 'origem_js', origem); paraPy(py, 'tempos_js', T);
