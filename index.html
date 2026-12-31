@@ -193,6 +193,7 @@
           <label class="saida"><input type="radio" name="saida" value="mp4"><span><b>Vídeo pronto a publicar</b><small id="s-mp4">A letra por cima do vídeo, com som.</small></span><em>.mp4</em></label>
           <label class="saida"><input type="radio" name="saida" value="mov" checked><span><b>Camada transparente</b><small>Só a letra, em ProRes 4444. Abre no After Effects, Premiere, Final Cut e DaVinci.</small></span><em>.mov</em></label>
           <label class="saida"><input type="radio" name="saida" value="png"><span><b>Sequência de imagens</b><small>Um PNG transparente por fotograma, para os programas que não leem ProRes.</small></span><em>.zip</em></label>
+          <label class="saida"><input type="radio" name="saida" value="svg"><span><b>Vetores</b><small>Um SVG por frase, com as letras em contornos. Para o Illustrator, o Figma, o Affinity e outros programas de desenho.</small></span><em>.zip</em></label>
           <label class="saida"><input type="radio" name="saida" value="lado"><span><b>Comparação lado a lado</b><small id="s-lado">A mesma cena com uma legenda normal e com a letra.</small></span><em>.mp4</em></label>
           <label class="saida"><input type="radio" name="saida" value="cartaz"><span><b>Cartaz da cena</b><small>Todas as falas numa folha A3, pronta a imprimir.</small></span><em id="ext-cartaz">.pdf</em></label>
         </fieldset>
@@ -203,7 +204,7 @@
           <label class="campo">Fundo
             <select id="cartaz-fundo"><option value="papel">Papel</option><option value="escuro">Escuro</option><option value="transparente">Transparente</option></select></label>
           <label class="campo">Ficheiro
-            <select id="cartaz-tipo"><option value="pdf">PDF</option><option value="png">PNG</option></select></label>
+            <select id="cartaz-tipo"><option value="pdf">PDF em vetores</option><option value="svg">SVG</option><option value="png">PNG</option></select></label>
         </div>
         </div>
         <h2 class="grupo">Aspeto</h2>
@@ -222,7 +223,7 @@
         <div class="campos">
           <label class="campo">Lado menor
             <select id="exp-tamanho"><option value="1080">1080 px</option><option value="720">720 px</option><option value="2160">2160 px (4K)</option><option value="video">Igual ao vídeo</option></select></label>
-          <label class="campo">Imagens por segundo
+          <label class="campo" id="exp-fps-l">Imagens por segundo
             <select id="exp-fps"><option>24</option><option selected>25</option><option>30</option><option>60</option></select></label>
           <label class="campo">De (s)<input type="text" id="exp-de" value="0" inputmode="decimal" autocomplete="off" spellcheck="false"></label>
           <label class="campo">Até (s)<input type="text" id="exp-ate" value="0" inputmode="decimal" autocomplete="off" spellcheck="false"></label>
@@ -231,7 +232,7 @@
         </div>
         </div>
         <p class="nota" id="exp-movimento" hidden>O teu sistema pede menos movimento, por isso a pré-visualização está mais calma. A exportação sai sempre com o movimento todo.</p>
-        <p class="erro" id="exp-safari" hidden>Este browser não deixa gravar vídeo nem imagens a partir desta app (acontece em versões antigas do Safari). Para isso, abre-a no Chrome, no Edge ou no Firefox. As legendas e o .json funcionam aqui.</p>
+        <p class="erro" id="exp-safari" hidden>Este browser não deixa gravar vídeo nem imagens a partir desta app (acontece em versões antigas do Safari). Para isso, abre-a no Chrome, no Edge ou no Firefox. Os vetores, as legendas e o .json funcionam aqui.</p>
         <div class="acoes-exportar">
           <button type="button" class="botao principal" id="exp-ir">Exportar .mov</button>
           <button type="button" class="botao" id="exp-parar" hidden>Cancelar</button>

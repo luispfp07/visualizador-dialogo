@@ -93,3 +93,11 @@ Reforço da identidade "Prova tipográfica", escolhido pelo Luís entre três pr
 "A mesma letra, duas vozes": um D cortado a meio, em cima Dito preta (grito), em baixo Dito fina (sussurro), nas cores das vozes A e B. No nome, o peso desce de letra para letra.
 - `python3 ferramentas/marca.py` desenha tudo a partir da fonte e dos tokens: icone.svg, marca/*.svg e o logótipo do topo em index.html. `node ferramentas/marca_png.mjs` faz partilha.png e icone-180.png.
 - O favicon tem a metade fina mais grossa do que o símbolo grande, para se ver a 16 px.
+
+## Exportar em vetores (31 dez)
+- "Vetores": um .zip com um .svg por frase, sem fundo, com a frase inteira e parada no sítio que ocupa no vídeo. Cada palavra é um grupo, cada letra é uma forma.
+- "Cartaz da cena": o PDF passou a ser em contornos (era uma imagem JPEG) e há também SVG. O PNG não mudou.
+- js/exportar/contornos.js lê as letras que o motor deixou paradas (eixos, cor, matriz) e pede os contornos ao HarfBuzz (vendor/harfbuzz), com o mesmo ficheiro de fonte, aberto por vendor/woff2. Só se descarrega quando se exporta em vetores.
+- O browser arredonda a linha de base de cada letra ao píxel; os contornos não. A diferença chega a 1 px do palco na altura.
+- Não passa por imagens: funciona nos Safari antigos, onde o resto da exportação não funciona. A sombra que a tinta automática às vezes junta sobre vídeo claro não vai nos vetores.
+- Teste: `node testes/browser/app.mjs vetores` compara o cartaz em contornos com o cartaz em imagem, fala a fala.
