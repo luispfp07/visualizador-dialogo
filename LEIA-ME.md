@@ -7,12 +7,13 @@ Parte B (botão Analisar, no browser) só funciona num endereço próprio (GitHu
 Plano: ../plano/2026-12-17-plano-app.md · Sistema: ../sistema/tokens.css
 
 ## Correr e testar
-- Servidor: `http-server -p 8765 -c-1` na raiz de project-files.
+- Servidor: `python3 servidor.py` nesta pasta, em http://localhost:8770/
 - Lógica: `node --test testes/*.test.mjs`
-- Browser (Playwright em /opt/node22; pngjs+pixelmatch em /tmp/pngtools):
+- A app no Chrome, sem instalar nada: `node testes/browser/app.mjs`
+- Testes antigos, com caminhos da máquina onde foram escritos (Playwright em /opt/node22; pngjs+pixelmatch em /tmp/pngtools):
   `node testes/browser/paridade.mjs` (regressão do motor contra testes/browser/referencia/motor_*.png; `--referencia` volta a gravá-las, `--v40` compara com a v40), `node testes/browser/ajustes-motor.mjs`, `node testes/browser/fluxo.mjs` (39 verificações).
 - testes/browser/media/ e referencia/ ficam fora do repositório público (excerto e imagens da Hereditary).
-- Motor: gerado por `python3 ferramentas/extrair_motor.py` a partir de vozes_v40.html. Não editar js/motor/motor.js à mão.
+- Motor: js/motor/motor.js, editado à mão desde 28 dez. Nasceu de vozes_v40.html por ferramentas/extrair_motor.py, que já não o substitui.
 - Publicar: `python3 ferramentas/publicar_artefacto.py` → dist/ → publish_files (capacidades: downloads, ui).
 
 ## Decisões de construção (17 dez)
@@ -71,3 +72,12 @@ Conceito escolhido pelo Luís: palavra a palavra, e a emoção afina a frase no 
 - Acerto do texto: na cena em português corrigida de ouvido, 29,4% de palavras erradas (30,7% sem o ganho e o `CALAR` de ouvinte.js; Whisper small na análise: 29%). Procura em feixe não ajuda. O Parakeet v3, com 20 s de contexto, erra 24,4%, mas pesa mais 670 MB e só serve depois de falar.
 - Emoção em fala corrida: lê-se a cada bloco nos últimos 2,5 s de som, e cada frase já nasce com ela (antes só chegava no fim, quando a frase seguinte já estava no ecrã, e perdia-se). A emoção final junta a leitura da frase inteira com as feitas a meio: uma leitura só muda de emoção em 14% das frases se a janela mexer 0,1 s; com três ou quatro, em 8 a 11%.
 - O motor junta frases seguidas sem ponto final até 16 palavras; ao vivo isso sobrepunha frases no ecrã, e palco.js evita-o. Teste: `node testes/browser/corrida.mjs`.
+
+## Versão de 31 dez à tarde
+As receitas de emoção, a composição e o tempo do motor não mudaram. Novo à volta delas:
+- **Porquê** (js/leitura.js, tecla P; vem fechado ao abrir e a app lembra-se da escolha): por baixo do palco, a palavra que se está a ouvir, com o que se mediu (força, ritmo, emoção, tom) e o que cada coisa fez à letra. `motor.leitura(t)` volta a compor a frase inteira sem uma causa de cada vez, num palco escondido, e compara a letra final (eixos e tamanho). Se a palavra teve de ser estreitada para caber na linha, o painel di-lo. Também diz de onde vem a Dito Serif (o modo de falar da voz). Em janelas de 600 a 900 px e em telemóveis deitados fica ao lado do palco; num telemóvel ao alto fica por baixo dos comandos, sem as barras, e não aparece em Carregar.
+- **Legenda** (js/legenda.js, tecla L): troca a letra por uma legenda normal, no mesmo sítio e tempo. Em Exportar, "Comparação lado a lado" grava as duas num só .mp4 (lado a lado ao alto, uma por cima da outra em vídeos deitados).
+- **Cartaz da cena** (js/exportar/cartaz.js): todas as falas numa folha A3, à mesma escala, com o espaço a crescer com o silêncio (até 3 s), na mesma medida em todas as colunas; um silêncio na mudança de coluna fica no alto da seguinte. PDF ou PNG a 300 pontos por polegada; a imagem dentro do PDF é um JPEG, não são curvas. Em papel usa uma tinta própria (`tinta: 'papel'`), que só o cartaz pede.
+- Exportar: um fotograma igual ao anterior já não se volta a desenhar. Na cena de exemplo repete-se 1 em cada 6. Comparadas 300 imagens com a versão anterior: 299 iguais byte a byte, uma (a de 1,44 s) com 434 píxeis diferentes, que a olho não se notam; a causa ficou por apurar.
+- Corrigido: com a Emoção a 0, a raiva ainda engrossava as palavras fortes. Com a Emoção a 1 (o normal) nada muda.
+- Corrigido: na linha do tempo o texto que não cabe acaba em reticências; o interruptor do vídeo só aparece quando há vídeo.

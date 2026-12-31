@@ -1,22 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { cenaTeste } from './cena.mjs';
 import { lerDialogo, serializar, duracao, ErroDados } from '../js/dados.js';
 
-const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-const ler = p => readFileSync(join(RAIZ, p), 'utf8');
 
-test('Hereditary: 67 frases com id único', () => {
-  const d = lerDialogo(ler('exemplos/hereditary.dialogo.json'));
+test('67 frases sem id ficam cada uma com o seu', () => {
+  const d = lerDialogo(cenaTeste());
   assert.equal(d.frases.length, 67);
   const ids = d.frases.map(f => f.id);
   assert.equal(new Set(ids).size, 67);
   assert.match(ids[0], /^f\d{3}$/);
 });
-test('Scarlet de 2 dez (sem sussurro nem ajustes) abre', () => {
-  const d = lerDialogo(ler('../../cenas-reais/scarlet.dialogo.json'));
+test('a cena de exemplo que vai com a app abre', () => {
+  const d = lerDialogo(readFileSync(new URL('../exemplos/pasteis.dialogo.json', import.meta.url), 'utf8'));
   assert.ok(d.frases.length > 0);
   assert.ok(d.frases.every(f => f.id));
 });
@@ -26,7 +23,7 @@ test('ids que já existem mantêm-se e não se repetem', () => {
   assert.equal(new Set(d.frases.map(f => f.id)).size, 3);
 });
 test('serializar e voltar a ler dá o mesmo', () => {
-  const d = lerDialogo(ler('exemplos/hereditary.dialogo.json'));
+  const d = lerDialogo(cenaTeste());
   assert.deepEqual(lerDialogo(serializar(d)), d);
 });
 test('campos desconhecidos mantêm-se', () => {
@@ -40,7 +37,7 @@ test('JSON sem frases dá erro claro', () => {
   assert.throws(() => lerDialogo('{"a":1}'), e => e instanceof ErroDados);
 });
 test('duração = fim da última palavra', () => {
-  const d = lerDialogo(ler('exemplos/hereditary.dialogo.json'));
+  const d = lerDialogo(cenaTeste());
   const fim = Math.max(...d.frases.flatMap(f => f.palavras.map(p => p.fim)));
   assert.equal(duracao(d), fim);
 });

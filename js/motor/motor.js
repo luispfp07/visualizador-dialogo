@@ -1,5 +1,6 @@
-// GERADO por ferramentas/extrair_motor.py a partir do <script> da demo v40 (vozes_v40.html). Não editar à mão:
-// mudar o extrator e voltar a gerar. A lógica é a da v40; os ajustes por frase valem 1 na origem (paridade testada).
+// O motor do lettering: voz → eixos da fonte, composição, animação e receitas de emoção.
+// Nasceu da demo v40 e desde 28 de dezembro de 2026 edita-se AQUI, à mão. O extrator antigo (ferramentas/extrair_motor.py)
+// apagaria as receitas atuais e por isso já não escreve por cima deste ficheiro.
 import { ORIGEM } from '../ajustes.js';
 
 export function criarMotor(palco, opcoes = {}) {
@@ -233,6 +234,8 @@ function corFrase(p){
   const k=Ep(p); // a tinta acompanha o slider de expressividade (0 = cor fixa da voz)
   // tinta escura: o mesmo matiz, a emoção mexe menos na luminosidade para o contraste se manter
   if(p.tinta==='escura') return oklchFit(clamp(0.33 + k*dL*0.5, 0.27, 0.38), 0.75*b.C*cromaPerfil(p.v)*(1+k*(cf-1)), b.h + k*dh*quente(b.h));
+  // tinta de papel (cartaz): viva, com luminosidade para se ler sobre branco (4,5:1 ou mais)
+  if(p.tinta==='papel') return oklchFit(clamp(0.5 + k*dL*0.5, 0.44, 0.53), b.C*cromaPerfil(p.v)*(1+k*(cf-1)), b.h + k*dh*quente(b.h));
   const L=Math.max(COR_LMIN, Math.min(0.97, b.L + k*dL));
   const C=b.C*cromaPerfil(p.v)*(1+k*(cf-1));
   return oklchFit(L, C, b.h + k*dh*quente(b.h));
@@ -295,8 +298,9 @@ function letterStyle(p, w, li, mode){
   const aj = AJ(p), e = aj.expressividade*kPerfil(p), eI = e*aj.intensidade, eR = e*aj.ritmo, eE = e*aj.emocao, eM = e*aj.melodia;
   const ri = clamp(0.5 + (w.rel??(w.int-0.5)), 0, 1);
   const poster = mode.id==='cartaz', liq = mode.id==='liquido';
+  // o slider da Emoção também conta aqui: a zero, a raiva não engrossa nada (com 1 ou mais, tudo como antes)
   // sem raiva, o peso máximo é mais baixo e a força mostra-se sobretudo no tamanho
-  const preto = Math.min(1,1.4*(mixDe(p,w).raiva||0)), topo = lerp(mode.profile&&isSerif(p)?720:800, 1000, preto);
+  const preto = Math.min(1,1.4*(mixDe(p,w).raiva||0)*Math.min(1,aj.emocao)), topo = lerp(mode.profile&&isSerif(p)?720:800, 1000, preto);
   // cartaz: contraste extremo (fina a black); líquido: sempre cheio, para as letras se poderem fundir
   let wght = poster ? lerp(430, ri<0.5 ? lerp(160,430,ri*2) : lerp(430,topo,(ri-0.5)*2), eI) : 430 + (ri-0.5)*2*420*eI;
   let wdth = 100 + (0.5-p.rate)*2*50*eR; // v38: largura = ritmo (±50)
@@ -415,7 +419,7 @@ function settleLines(st, lines, anchor, SW, SH, p){
 // Uma linha larga de mais condensa primeiro a letra (eixo wdth, até 60) e só depois encolhe.
 const WDTH_MIN=60, larguraMin=(p,w)=>WDTH_MIN+28*Math.min(1,mixDe(p,w).surpresa||0); // a surpresa continua larga e perde antes no corpo
 function condensar(p, L, lim){
-  const w0=L.ls.map(o=>o.ax.wdth), wm=L.ls.map(o=>larguraMin(p,o.w));
+  const w0=L.ls.map(o=>o.wdthQuer=o.ax.wdth), wm=L.ls.map(o=>larguraMin(p,o.w));
   const por=q=>{ L.ls.forEach((o,i)=>{ o.ax=o.ax0={...o.ax, wdth: w0[i]<=wm[i] ? w0[i] : lerp(w0[i],wm[i],q)}; o.el.style.fontVariationSettings=fvsOf(o.ax); }); return L.div.getBoundingClientRect().width; };
   if(por(1)<=lim){ let lo=0, hi=1; for(let k=0;k<7;k++){ const q=(lo+hi)/2; if(por(q)<=lim) hi=q; else lo=q; } por(hi); }
   L.w=L.div.getBoundingClientRect().width;
@@ -523,7 +527,7 @@ function renderChips(){}
 setProfiles(); // perfis pelo modo de falar também na cena de exemplo
 // um momento só toma conta do ecrã se for dito com força; um momento calmo fica no tamanho normal
 // momento forte enche o ecrã; momento calmo esvazia-o (pequeno, leve); ambos ficam na posição de quem fala
-function layout(st, p){ p.tinta=COR.tinta==='escura'?'escura':null; if(p.momento && !isCalm(p)) layoutFill(st,p); else layoutSpeech(st,p); tintar(st,p); }
+function layout(st, p){ p.tinta=COR.tinta==='escura'||COR.tinta==='papel'?COR.tinta:null; if(p.momento && !isCalm(p)) layoutFill(st,p); else layoutSpeech(st,p); tintar(st,p); }
 // Decide a tinta com as linhas já no sítio. Sem resposta (vídeo por ver, ou nenhum), fica a clara.
 function tintar(st, p){
   if(COR.modo==='unica' || COR.tinta!=='auto' || !opcoes.tintaDe || !st.mode.color || !st.letters.length) return;
@@ -995,7 +999,49 @@ function reiniciar(){
   phrases.forEach(p=>{ p._aj=null; });
   stages.forEach(st=>{ st.cur=-1; st.block.innerHTML=''; st.letters=[]; if(st.out){st.out.block.remove(); st.out=null;} st.mt=null; if(st.ghost){st.ghost.remove(); st.ghost=null;} st.block.style.transform=''; });
 }
+// ---------- Leitura: porque é que esta palavra tem esta forma ----------
+// Compõe-se a frase inteira outra vez, num palco escondido, tirando uma causa de cada vez (a força desta palavra, o ritmo, a emoção).
+// Compara-se a letra já no sítio, depois de as linhas terem sido apertadas para caber: o que se diz é o que se vê.
+let sombra=null, lida=null;
+function comporSem(p, troca){
+  const o=stages[0]; if(!sombra){ const el=o.el.cloneNode(false); el.removeAttribute('id'); el.setAttribute('aria-hidden','true'); el.innerHTML='<div class="goo"><div class="block"></div></div>'; sombra={mode:o.mode, el, wrap:el.firstChild, block:el.querySelector('.block'), cur:-1, letters:[], out:null, mt:null}; }
+  sombra.el.style.cssText=`visibility:hidden;pointer-events:none;inset:0 auto auto 0;width:${o.el.clientWidth}px;height:${o.el.clientHeight}px`; if(!sombra.el.isConnected) o.el.after(sombra.el);
+  const q=troca(p); if(q.momento && !isCalm(q)) layoutFill(sombra,q); else layoutSpeech(sombra,q);
+  return q.words.map(w=>sombra.letters.filter(x=>x.w===w).map(x=>({ax:x.ax0||x.ax, fs:x.fs})));
+}
+function leitura(tt){
+  const pi=phraseAt(tt), p=phrases[pi], st=stages[0]; if(!p) return null;
+  let wi=0; p.words.forEach((x,i)=>{ if(x.start<=tt+0.001) wi=i; }); const w=p.words[wi], ls=st.letters.filter(o=>o.w===w); if(!ls.length) return null;
+  const li=Math.min(ls.length-1, w.hold===0 ? 1 : 0), eu=ls[li], ax=eu.ax0||eu.ax;
+  // as contas só se refazem quando a palavra ou a composição mudam
+  if(!lida || lida.st!==st.letters || lida.w!==w){
+    if(!lida || lida.st!==st.letters) lida={ st:st.letters, ritmo:comporSem(p,q=>({...q,rate:0.5})), emocao:comporSem(p,q=>({...q,mix:null,emo:'neutro',words:q.words.map(x=>({...x,emix:null}))})) };
+    lida.w=w; lida.forca=comporSem(p,q=>({...q,words:q.words.map(x=>x===w?{...x,rel:0}:{...x})})); sombra.block.innerHTML=''; sombra.letters=[];
+    lida.dif={}; lida.tamanho={};
+    for(const k of ['forca','ritmo','emocao']){ const s=lida[k][wi][li]; lida.dif[k]={}; for(const e of ['wght','wdth','YTLC','XOPQ','YOPQ','slnt','ANGL','ROND','WOBL']) lida.dif[k][e]=s?ax[e]-s.ax[e]:0; lida.tamanho[k]=s?eu.fs/s.fs:1; }
+  }
+  const md=(w.src&&w.src.medidas)||{}, pf=PROF&&PROF[p.v], hz=+md.tom_hz||0, ref=pf?pf.tomHz:null, mel=melDe(p,eu), hold=w.hold>=0&&ls[w.hold], outra=hold&&ls.find(o=>o!==hold);
+  return { frase:(p.src||{}).id??null, texto:w.text, voz:p.v, forca:w.int, ritmo:p.rate, mistura:mixDe(p,w), dif:lida.dif, tamanho:lida.tamanho, serif:!!ax.serif,
+    tom:hz>0&&ref>0 ? 12*Math.log2(hz/ref) : null, desvio:reduce||p.momento&&!isCalm(p) ? 0 : mel*(mel>0?0.1:0.04)*Ep(p), // em corpos de letra, como no render
+    segura:outra && hold.ax.wdth-outra.ax.wdth>=5 ? [...w.text][w.hold] : null,
+    maiusculas:w.int>=CAPS, sussurro:fxSus(p)*FXk(p,'sussurro'), estreitada:Math.max(0,(eu.wdthQuer??ax.wdth)-ax.wdth),
+    modo:pf ? { estilo:pf.estilo, inclina:7*Math.max(0,pf.r)*AJ(p).expressividade*kPerfil(p) } : null,
+    letras:ls.map(o=>({ch:o.el.textContent, fvs:fvsOf(o.ax), serif:!!o.ax.serif, cor:o.col})), eixos:{...ax} };
+}
+// ---------- Frase parada, para o cartaz ----------
+// Assenta uma frase como se mais nenhuma viesse a seguir e diz que retângulo de tinta ocupa, em px do palco.
+function parada(i){
+  const st=stages[0], todas=phrases, p=todas[i], u=p.until, f=p.fadeAt;
+  phrases=[p]; p.until=p.fadeAt=Infinity; reiniciar(); render(p.end+3);
+  phrases=todas; p.until=u; p.fadeAt=f; st.cur=-1;
+  const sr=st.el.getBoundingClientRect(), b={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};
+  for(const o of st.letters){ if(!o.el.textContent.trim()) continue;
+    const r=o.el.getBoundingClientRect(), B=(o.ax.serif&&BASES['Dito Serif'])||BASES.Dito||0.8, [up,dn]=inkEm(o.el.textContent,o.ax), y=r.top-sr.top+r.height*B;
+    b.x0=Math.min(b.x0,r.left-sr.left); b.x1=Math.max(b.x1,r.right-sr.left); b.y0=Math.min(b.y0,y-r.height*up); b.y1=Math.max(b.y1,y+r.height*dn); }
+  return { ...b, id:(p.src||{}).id??null, coluna:posDe(p.v)[1], voz:p.v, inicio:p.start, fim:p.end };
+}
 return {
+  leitura, parada,
   carregar(d){ const D=fromDados(d); phrases=D.phrases; TOTAL=D.TOTAL; FXMUref=null; setProfiles(); reiniciar(); },
   render,
   reiniciar,

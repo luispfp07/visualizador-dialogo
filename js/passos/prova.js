@@ -44,7 +44,7 @@ export function iniciarProva(app) {
     $('titulo-prova').textContent = app.passo === 'ajustar' ? 'Ajustar a expressividade' : 'Corrigir o texto da cena';
     $('dica-prova').textContent = app.passo === 'ajustar'
       ? 'Escolhe uma frase para ajustar só essa frase ou a voz dela.'
-      : duv.length ? 'A análise não tem a certeza do que está a vermelho. Ouve, corrige ou confirma.' : 'Não há dúvidas por rever nesta cena.';
+      : duv.length && /escrita à mão/.test((d.origem || {}).analise) ? 'Nesta cena de exemplo os valores foram escritos à mão. A vermelho está o que a análise deixaria por confirmar.' : duv.length ? 'A análise não tem a certeza do que está a vermelho. Ouve, corrige ou confirma.' : 'Não há dúvidas por rever nesta cena.';
     $('revisao').hidden = app.passo === 'ajustar' || !duv.length;
     $('seguir').textContent = app.passo === 'ajustar' ? 'Continuar para exportar' : 'Continuar para ajustar';
     let frases = filtro === 'duvidas' ? d.frases.filter(f => porFrase.has(f.id) || f.id === app.sel) : d.frases; // a frase aberta não foge ao ser confirmada

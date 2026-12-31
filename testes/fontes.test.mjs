@@ -1,32 +1,33 @@
+// As duas fontes que vão com a app: têm as letras do português, inglês, espanhol e francês, e os eixos que o motor usa.
+// Lê o .woff2 diretamente, sem precisar de ferramentas de fontes instaladas.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { brotliDecompressSync } from 'node:zlib';
 
-const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PROJ = join(RAIZ, '..', '..');
-const ORIG = { 'Dito-sub.woff2': join(PROJ, 'fonte/dito/Dito-VF.woff2'), 'DitoSerif-sub.woff2': join(PROJ, 'fonte/dito/DitoSerif-VF.woff2') };
-
-function info(f) {
-  const py = `import json,sys\nfrom fontTools.ttLib import TTFont\nf=TTFont(sys.argv[1])\nprint(json.dumps({'cmap':sorted(f.getBestCmap().keys()),'eixos':[[a.axisTag,a.minValue,a.defaultValue,a.maxValue] for a in f['fvar'].axes]}))`;
-  return JSON.parse(execFileSync('python3', ['-c', py, f], { maxBuffer: 1 << 26 }).toString());
+const TAGS = 'cmap head hhea hmtx maxp name OS/2 post cvt  fpgm glyf loca prep CFF  VORG EBDT EBLC gasp hdmx kern LTSH PCLT VDMX vhea vmtx BASE GDEF GPOS GSUB EBSC JSTF MATH CBDT CBLC COLR CPAL SVG  sbix acnt avar bdat bloc bsln cvar fdsc feat fmtx fvar gvar hsty just lcar mort morx opbd prop trak Zapf Silf Glat Gloc Feat Sill'.match(/.{4} ?/g).map(x => x.slice(0, 4));
+function tabelas(b) {
+  assert.equal(b.toString('latin1', 0, 4), 'wOF2'); const n = b.readUInt16BE(12), tam = b.readUInt32BE(20); let p = 48, o = 0; const ts = [];
+  const num = () => { let v = 0; for (;;) { const x = b[p++]; v = v * 128 + (x & 127); if (!(x & 128)) return v; } };
+  for (let i = 0; i < n; i++) { const f = b[p++]; let tag = TAGS[f & 63]; if ((f & 63) === 63) { tag = b.toString('latin1', p, p + 4); p += 4; } const orig = num(), v = f >> 6, transf = /glyf|loca/.test(tag) ? v !== 3 : v !== 0, len = transf ? num() : orig; ts.push([tag, o, len]); o += len; }
+  const d = brotliDecompressSync(b.subarray(p, p + tam)); return Object.fromEntries(ts.map(([t, a, l]) => [t, d.subarray(a, a + l)]));
 }
-const OBRIG = [[0x20, 0x7e], [0xa0, 0xff], [0x152, 0x153], [0x2013, 0x2014], [0x2018, 0x201e], [0x2026, 0x2026]];
-const textoCenas = readdirSync(join(PROJ, 'cenas-reais')).filter(f => f.endsWith('.json'))
-  .map(f => JSON.parse(readFileSync(join(PROJ, 'cenas-reais', f), 'utf8')))
-  .flatMap(d => (d.frases || []).flatMap(fr => (fr.palavras || []).map(p => p.texto))).join('');
-
-for (const [nome, orig] of Object.entries(ORIG)) {
-  test(`fonte reduzida ${nome}`, () => {
-    const f = join(RAIZ, 'fontes', nome);
-    assert.ok(existsSync(f), 'falta ' + nome);
-    const a = info(f), o = info(orig), cm = new Set(a.cmap);
-    for (const [i, j] of OBRIG) for (let c = i; c <= j; c++) if (o.cmap.includes(c)) assert.ok(cm.has(c), `falta U+${c.toString(16)}`);
-    for (const ch of new Set(textoCenas)) { const c = ch.codePointAt(0); if (o.cmap.includes(c)) assert.ok(cm.has(c), `falta "${ch}" das cenas`); }
-    assert.deepEqual(a.eixos, o.eixos);
-    // o peso está nas variações (12 eixos), não nos glifos: o subset só tira o que não se usa (decisão 17 dez, ver LEIA-ME)
-    assert.ok(statSync(f).size < statSync(orig).size, `tamanho ${statSync(f).size} >= ${statSync(orig).size}`);
-  });
+function letras(c) {
+  const r = new Set();
+  for (let i = 0; i < c.readUInt16BE(2); i++) {
+    const o = c.readUInt32BE(4 + i * 8 + 4), f = c.readUInt16BE(o);
+    if (f === 12) for (let g = 0; g < c.readUInt32BE(o + 12); g++) for (let x = c.readUInt32BE(o + 16 + g * 12); x <= c.readUInt32BE(o + 20 + g * 12); x++) r.add(x);
+    if (f === 4) { const n = c.readUInt16BE(o + 6) / 2; for (let s = 0; s < n; s++) { const fim = c.readUInt16BE(o + 14 + s * 2), ini = c.readUInt16BE(o + 16 + n * 2 + s * 2), dl = c.readUInt16BE(o + 16 + n * 4 + s * 2), ro = c.readUInt16BE(o + 16 + n * 6 + s * 2); for (let x = ini; x <= fim && x < 0xFFFF; x++) { const g = ro ? c.readUInt16BE(o + 16 + n * 6 + s * 2 + ro + (x - ini) * 2) : (x + dl) & 0xFFFF; if (g) r.add(x); } } }
+  }
+  return r;
 }
+const eixos = f => { const a = f.readUInt16BE(4), n = f.readUInt16BE(8), t = f.readUInt16BE(10); return Object.fromEntries(Array.from({ length: n }, (_, i) => { const o = a + i * t; return [f.toString('latin1', o, o + 4), [f.readInt32BE(o + 4) / 65536, f.readInt32BE(o + 12) / 65536]]; })); };
+const PRECISAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÀÁÂÃÇÉÊÍÓÔÕÚÜÑàáâãçéêíóôõúüñèëîïûùœŒ.,;:?!…-–—“”‘’«»()¿¡%&';
+const COMUNS = { wght: [100, 900], wdth: [50, 150], GRAD: [-50, 100], slnt: [-13, 0], opsz: [8, 144], ANGL: [0, 100], ROND: [0, 100], WOBL: [0, 35] };
+const SO_DITO = { wght: [140, 1000], wdth: [25, 151], YTUC: [528, 760], YTLC: [416, 570], XOPQ: [40, 175], YOPQ: [50, 79] };
+
+for (const [nome, precisa] of [['Dito-sub.woff2', { ...COMUNS, ...SO_DITO }], ['DitoSerif-sub.woff2', COMUNS]]) test(`${nome}: letras e eixos`, () => {
+  const t = tabelas(readFileSync(new URL('../fontes/' + nome, import.meta.url))), l = letras(t.cmap), e = eixos(t.fvar);
+  assert.deepEqual([...PRECISAS].filter(c => !l.has(c.codePointAt(0))), [], 'faltam letras');
+  for (const [k, [a, b]] of Object.entries(precisa)) { assert.ok(e[k], 'falta o eixo ' + k); assert.ok(e[k][0] <= a && e[k][1] >= b, `${k} vai de ${e[k]} e o motor pede ${a} a ${b}`); }
+});

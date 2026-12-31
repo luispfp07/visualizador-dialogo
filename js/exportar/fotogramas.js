@@ -49,24 +49,36 @@ async function fotogramas(motor, { t0, t1, fps, OW, OH, fontes, aoProgresso = ()
   // o WebKit não aumenta o desfoque da sombra com a escala em CSS: aumenta-se aqui, senão a sombra saía mais fina do que no palco
   const sombras = x => umAum ? x.replace(/drop-shadow\((.*?)([\d.]+)px\)/g, (_, a, d) => `drop-shadow(${a}${(d * OW / SW).toFixed(2)}px)`) : x;
   motor.reiniciar(); if (t0 > 0.05) motor.render(Math.max(0, t0 - 1 / fps)); // a frase que já estava no ecrã entra sem transição
-  for (let f0 = 0; f0 < nF; f0 += N) {
-    const n = Math.min(N, nF - f0); let partes = '';
-    for (let j = 0; j < n; j++) {
-      motor.render(t0 + (f0 + j) / fps);
-      partes += umAum ? `<foreignObject width="${OW}" height="${OH}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${SW}px;height:${SH}px;overflow:hidden;transform-origin:0 0;transform:scale(${OW / SW},${OH / SH})">${sombras(ser.serializeToString(st.wrap))}</div></foreignObject>`
-        : `<foreignObject x="0" y="${j * SH}" width="${SW}" height="${SH}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${SW}px;height:${SH}px;overflow:hidden">${ser.serializeToString(st.wrap)}</div></foreignObject>`;
+  // Nas pausas e entre palavras a letra fica parada. Um fotograma igual ao anterior não se volta a desenhar:
+  // `usar` recebe-o com repetida = true e pode aproveitar o que já codificou.
+  let anterior = null, f0 = 0, guardado = null; // guardado: já desenhado, mas não coube no lote (desenhar duas vezes o mesmo instante mudava-o)
+  while (f0 < nF) {
+    const novas = [], quadros = []; // quadros: true = usa a imagem nova seguinte, false = repete a que está no canvas
+    while (f0 + quadros.length < nF && quadros.length < N * 8) {
+      if (guardado == null) motor.render(t0 + (f0 + quadros.length) / fps);
+      const x = guardado ?? ser.serializeToString(st.wrap); guardado = null;
+      if (x === anterior) { quadros.push(false); continue; }
+      if (novas.length === N) { guardado = x; break; }
+      anterior = x; novas.push(x); quadros.push(true);
     }
-    // preserveAspectRatio="none": sem ele, o arredondamento da altura do palco acumulava-se e o texto descia
-    // uma fração de píxel por fotograma dentro do lote, voltando ao sítio de 16 em 16 imagens
-    const css = fontes.dito + (partes.includes('Dito Serif') ? fontes.serif : '') + CSS_PALCO;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${OW}" height="${OH * n}"${umAum ? '' : ` viewBox="0 0 ${SW} ${SH * n}" preserveAspectRatio="none"`}><style>${esc(css)}</style>${partes}</svg>`;
-    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
-    for (let j = 0; j < n; j++) {
+    let img = null; const n = novas.length;
+    if (n) {
+      const partes = novas.map((x, j) => umAum ? `<foreignObject width="${OW}" height="${OH}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${SW}px;height:${SH}px;overflow:hidden;transform-origin:0 0;transform:scale(${OW / SW},${OH / SH})">${sombras(x)}</div></foreignObject>`
+        : `<foreignObject x="0" y="${j * SH}" width="${SW}" height="${SH}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${SW}px;height:${SH}px;overflow:hidden">${x}</div></foreignObject>`).join('');
+      // preserveAspectRatio="none": sem ele, o arredondamento da altura do palco acumulava-se e o texto descia
+      // uma fração de píxel por fotograma dentro do lote, voltando ao sítio de 16 em 16 imagens
+      const css = fontes.dito + (partes.includes('Dito Serif') ? fontes.serif : '') + CSS_PALCO;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${OW}" height="${OH * n}"${umAum ? '' : ` viewBox="0 0 ${SW} ${SH * n}" preserveAspectRatio="none"`}><style>${esc(css)}</style>${partes}</svg>`;
+      img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+    }
+    let j = 0;
+    for (const [q, nova] of quadros.entries()) {
       if (cancelado()) return false;
-      ctx.clearRect(0, 0, OW, OH); ctx.drawImage(img, 0, j * OH, OW, OH, 0, 0, OW, OH);
-      await usar(cv, ctx, f0 + j);
-      const feitos = f0 + j + 1; aoProgresso(feitos, nF, (performance.now() - T0) / 1000 / feitos * (nF - feitos));
+      if (nova) { ctx.clearRect(0, 0, OW, OH); ctx.drawImage(img, 0, j++ * OH, OW, OH, 0, 0, OW, OH); }
+      await usar(cv, ctx, f0 + q, !nova);
+      const feitos = f0 + q + 1; aoProgresso(feitos, nF, (performance.now() - T0) / 1000 / feitos * (nF - feitos));
     }
+    f0 += quadros.length;
     await new Promise(r => setTimeout(r, 0));
   }
   return true;
@@ -74,11 +86,13 @@ async function fotogramas(motor, { t0, t1, fps, OW, OH, fontes, aoProgresso = ()
 
 // Sequência PNG num .zip. Devolve {ficheiro, n}, ou null se foi cancelada.
 export async function exportarSequencia(motor, op) {
-  const { base, fps, leiaMe } = op, ficheiros = [];
-  const ok = await percorrer(motor, op, async (cv, _, i) => {
+  const { base, fps, leiaMe } = op, ficheiros = [], nomeDe = i => `${base}_${fps}fps/${base}_${String(i).padStart(5, '0')}.png`;
+  let u = null, crc = 0;
+  const ok = await percorrer(motor, op, async (cv, _, i, repetida) => {
+    if (repetida) { ficheiros.push({ nome: nomeDe(i), bytes: u, crc }); return; }
     const b = await new Promise((res, rej) => { try { cv.toBlob(x => x ? res(x) : rej(new Error('imagem vazia')), 'image/png'); } catch (e) { rej(e); } });
-    const u = new Uint8Array(await b.arrayBuffer());
-    ficheiros.push({ nome: `${base}_${fps}fps/${base}_${String(i).padStart(5, '0')}.png`, bytes: u, crc: crc32(u) });
+    u = new Uint8Array(await b.arrayBuffer()); crc = crc32(u);
+    ficheiros.push({ nome: nomeDe(i), bytes: u, crc });
   });
   if (!ok) return null;
   const n = ficheiros.length;
