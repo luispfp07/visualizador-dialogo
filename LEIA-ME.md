@@ -101,3 +101,7 @@ Reforço da identidade "Prova tipográfica", escolhido pelo Luís entre três pr
 - O browser arredonda a linha de base de cada letra ao píxel; os contornos não. A diferença chega a 1 px do palco na altura.
 - Não passa por imagens: funciona nos Safari antigos, onde o resto da exportação não funciona. A sombra que a tinta automática às vezes junta sobre vídeo claro não vai nos vetores.
 - Teste: `node testes/browser/app.mjs vetores` compara o cartaz em contornos com o cartaz em imagem, fala a fala.
+
+## Medo e tristeza misturados (31 dez)
+
+- `js/motor/mistura.js` dá mais peso à mais forte ao desenhar (60/40 desenha-se como 88/12; decisão de 31 dez). Os dados e as percentagens mostradas ficam como a análise os deu.

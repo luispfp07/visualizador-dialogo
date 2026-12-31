@@ -2,6 +2,7 @@
 // Nasceu da demo v40 e desde 28 de dezembro de 2026 edita-se AQUI, à mão. O extrator antigo (ferramentas/extrair_motor.py)
 // apagaria as receitas atuais e por isso já não escreve por cima deste ficheiro.
 import { ORIGEM } from '../ajustes.js';
+import { destacar } from './mistura.js';
 
 export function criarMotor(palco, opcoes = {}) {
 const AJ0 = ORIGEM;
@@ -228,7 +229,7 @@ function corVoz(v){ // cor base da voz já com o perfil (chips e legenda)
 function corDe(p,w,cor){ return w.emix && COR.modo!=='unica' && cor!==COL.cream ? corFrase({...p, mix:w.emix, emo:w.emo}) : cor; }
 function corFrase(p){
   if(COR.modo==='unica') return COR.unica;
-  const b=baseDe(p.v), m=mixOf(p); let dL=0, dh=0, cf=0, w=0;
+  const b=baseDe(p.v), m=destacar(mixOf(p)); let dL=0, dh=0, cf=0, w=0;
   for(const e in m){ const d=COR_EMO[e]||COR_EMO.neutro; dL+=m[e]*d.dL; dh+=m[e]*d.dh; cf+=m[e]*d.c; w+=m[e]; }
   if(w>0){ dL/=w; dh/=w; cf/=w; } else cf=1;
   const k=Ep(p); // a tinta acompanha o slider de expressividade (0 = cor fixa da voz)
@@ -300,7 +301,7 @@ function letterStyle(p, w, li, mode){
   const poster = mode.id==='cartaz', liq = mode.id==='liquido';
   // o slider da Emoção também conta aqui: a zero, a raiva não engrossa nada (com 1 ou mais, tudo como antes)
   // sem raiva, o peso máximo é mais baixo e a força mostra-se sobretudo no tamanho
-  const preto = Math.min(1,1.4*(mixDe(p,w).raiva||0)*Math.min(1,aj.emocao)), topo = lerp(mode.profile&&isSerif(p)?720:800, 1000, preto);
+  const preto = Math.min(1,1.4*(mixForma(p,w).raiva||0)*Math.min(1,aj.emocao)), topo = lerp(mode.profile&&isSerif(p)?720:800, 1000, preto);
   // cartaz: contraste extremo (fina a black); líquido: sempre cheio, para as letras se poderem fundir
   let wght = poster ? lerp(430, ri<0.5 ? lerp(160,430,ri*2) : lerp(430,topo,(ri-0.5)*2), eI) : 430 + (ri-0.5)*2*420*eI;
   let wdth = 100 + (0.5-p.rate)*2*50*eR; // v38: largura = ritmo (±50)
@@ -308,7 +309,7 @@ function letterStyle(p, w, li, mode){
   let scaleY = 1; // v38: a intensidade já não mexe na altura (Lupton: um sinal por nível); altura = emoção
   let track = clamp((0.5-p.rate)*0.14*eR, -0.01, 0.12);
   // EMOÇÕES: cada uma é um conjunto de desvios dos eixos; a frase soma-os pesados pela mistura (ex.: 65% raiva + 35% medo)
-  const MX = mixDe(p,w), A_ = k=>(MX[k]||0)*eE;
+  const MX = mixForma(p,w), A_ = k=>(MX[k]||0)*eE;
   let etrack = 0;
   const serif = !!(mode.profile && isSerif(p)); // o Dito Serif não tem YTUC/YTLC/XOPQ/YOPQ: traduzir
   let ROND0 = 0, WOBL0 = 0, slnt0 = 0;
@@ -417,7 +418,7 @@ function settleLines(st, lines, anchor, SW, SH, p){
 // ---------- Depois da v40 (28 dez) ----------
 // 1. Hierarquia: o que é dito com mais força nunca fica mais pequeno do que o que é dito com menos.
 // Uma linha larga de mais condensa primeiro a letra (eixo wdth, até 60) e só depois encolhe.
-const WDTH_MIN=60, larguraMin=(p,w)=>WDTH_MIN+28*Math.min(1,mixDe(p,w).surpresa||0); // a surpresa continua larga e perde antes no corpo
+const WDTH_MIN=60, larguraMin=(p,w)=>WDTH_MIN+28*Math.min(1,mixForma(p,w).surpresa||0); // a surpresa continua larga e perde antes no corpo
 function condensar(p, L, lim){
   const w0=L.ls.map(o=>o.wdthQuer=o.ax.wdth), wm=L.ls.map(o=>larguraMin(p,o.w));
   const por=q=>{ L.ls.forEach((o,i)=>{ o.ax=o.ax0={...o.ax, wdth: w0[i]<=wm[i] ? w0[i] : lerp(w0[i],wm[i],q)}; o.el.style.fontVariationSettings=fvsOf(o.ax); }); return L.div.getBoundingClientRect().width; };
@@ -444,11 +445,14 @@ function melDe(p,o){ const md=o.w.src&&o.w.src.medidas, hz=md?+md.tom_hz:0, ref=
   return hz>0 && ref>0 ? clamp(12*Math.log2(hz/ref)/6,-1,1) : 0; }
 // Numa frase que junta duas falas da mesma voz (juntarPausas), cada palavra guarda a emoção da sua fala.
 function mixDe(p,w){ return (w&&w.emix) || mixOf(p); }
-function picoSurpresa(p){ let k=-1; p.words.forEach((w,i)=>{ if(mixDe(p,w).surpresa && (k<0 || w.int>p.words[k].int)) k=i; }); return k; }
+// A mistura que se desenha: medo e tristeza são as duas leves e, a 60/40, quase não se distinguiam. Entre elas a mais forte
+// pesa mais (decisão do Luís, 31 dez). O peso das duas somado, as outras emoções e as percentagens mostradas não mudam.
+function mixForma(p,w){ return destacar(mixDe(p,w)); }
+function picoSurpresa(p){ let k=-1; p.words.forEach((w,i)=>{ if(mixForma(p,w).surpresa && (k<0 || w.int>p.words[k].int)) k=i; }); return k; }
 // tristeza: cada palavra descai para o fim (até 11% do corpo)
 function descai(o){ const n=[...o.w.text].length; return n>2 ? 0.11*Math.pow((o.li||0)/(n-1),1.6) : 0; }
 function percursoY(st,p,o){
-  const MX=mixDe(p,o.w), W=k=>MX[k]||0, calmP=isCalm(p), fillP=p.momento&&!calmP, u=o.fs*Ep(p), wi=p.words.indexOf(o.w), wC=o.w.momento&&o.w.mtipo==='calmo'&&!fillP;
+  const MX=mixForma(p,o.w), W=k=>MX[k]||0, calmP=isCalm(p), fillP=p.momento&&!calmP, u=o.fs*Ep(p), wi=p.words.indexOf(o.w), wC=o.w.momento&&o.w.mtipo==='calmo'&&!fillP;
   let fixo=0, sobe=0, desce=0;
   if(W('alegria')){ fixo+=((rnd(o.i*3.1)-.5)*0.07-Math.min(wi*0.02,0.08))*W('alegria'); sobe+=0.17*W('alegria'); desce+=0.03*W('alegria'); }
   if(W('tristeza')){ fixo+=(fillP?0:Math.min(wi*0.035,0.14))*W('tristeza') + descai(o)*W('tristeza'); desce+=0.06*W('tristeza'); }
@@ -927,7 +931,7 @@ function render(tt){
       if(poster){
         // CARTAZ: a letra desdobra-se a partir da anterior (estreita → largura certa) e assenta com um ressalto curto.
         const calmP = isCalm(p);
-        const MX = mixDe(p,o.w), W = k=>(MX[k]||0), fillP = p.momento && !calmP;
+        const MX = mixForma(p,o.w), W = k=>(MX[k]||0), fillP = p.momento && !calmP;
         const dom = Object.keys(MX).reduce((a,k)=>MX[k]>(MX[a]||0)?k:a, o.w.emo||p.emo);
         let BD = calmP ? 0.35 : lerp(0.3,0.13,p.rate)*(1 + 0.6*W('tristeza') + 0.4*W('medo'));
         if(!calmP){ BD = lerp(BD, 0.07, W('raiva')); BD = lerp(BD, 0.1, W('surpresa')); }
