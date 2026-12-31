@@ -1,4 +1,4 @@
-Dito Contraste: fonte variável derivada do desenho normal da DM Serif Display, que não é variável. Modificações (2026): eixos wght, wdth (62 a 150), ANGL, ROND, WOBL e slnt criados por script, medidas verticais da Dito; nome novo.
+Dito Contraste: fonte variável derivada do desenho normal da DM Serif Display, que não é variável. Modificações (2026): cada letra redesenhada por script em vários pesos, larguras e alturas; eixos wght, wdth (62 a 150), YTLC, YTUC, ANGL, ROND, WOBL e slnt criados por script, medidas verticais da Dito; nome novo.
 
 Copyright 2014-2018 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries. Copyright 2019 Google LLC.
 

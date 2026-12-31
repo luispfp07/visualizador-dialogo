@@ -1,19 +1,20 @@
 // As fontes do lettering. Cada voz começa com a que sai do seu modo de falar (Dito ou Dito Serif) e pode trocar por qualquer outra.
-// As derivadas nasceram de um só desenho de fontes livres que não são variáveis; ferramentas/fontes/ criou-lhes os eixos wght, wdth, ANGL, ROND, WOBL e slnt.
-// haste: espessura da haste (em) por peso, para nenhuma letra ficar num fio. tinta: até onde a tinta chega acima e abaixo da linha (em).
+// As derivadas nasceram de um só desenho de fontes livres que não são variáveis; ferramentas/fontes/ criou-lhes os eixos wght, wdth, YTLC, YTUC, ANGL, ROND, WOBL e slnt.
+// haste: espessura da haste (em) por peso, para nenhuma letra ficar num fio. tinta: até onde a tinta chega acima e abaixo da linha (em). Medem-se com ferramentas/fontes/tabelas.py.
+// ligada: as letras tocam-se, por isso não se afastam nem rodam uma a uma.
 const fonte = (nome, css, ficheiro, mais = {}) => ({ nome, css, familia: `"${css}"`, ficheiro: `fontes/${ficheiro}.woff2`, ...mais });
-const derivada = (nome, chave, haste, [MA, M, ma, asc, ij, x, desc]) => fonte(`Dito ${nome}`, `Dito ${nome}`, `Dito${chave}`, { curto: nome, amostra: `Amostra ${nome}`, derivada: true, haste, tinta: { MA, M, ma, asc, ij, x, desc } });
+const derivada = (nome, chave, haste, [MA, M, ma, asc, ij, x, desc], mais = {}) => fonte(`Dito ${nome}`, `Dito ${nome}`, `Dito${chave}`, { curto: nome, amostra: `Amostra ${nome}`, derivada: true, haste, tinta: { MA, M, ma, asc, ij, x, desc }, ...mais });
 export const FONTES = Object.freeze({
   dito: fonte('Dito', 'Dito', 'Dito-sub', { curto: 'Dito', amostra: 'Dito' }),
   serif: fonte('Dito Serif', 'Dito Serif', 'DitoSerif-sub', { curto: 'Serif', amostra: 'Dito Serif' }),
-  cursiva: derivada('Cursiva', 'Cursiva', [[308, .068], [400, .095], [571, .135], [700, .165], [808, .195]], [.95, .73, .71, .72, .68, .53, .25]),
-  mao: derivada('Mão', 'Mao', [[255, .053], [400, .096], [519, .123], [700, .165], [765, .182]], [.88, .73, .80, .81, .71, .58, .40]),
-  maquina: derivada('Máquina', 'Maquina', [[242, .048], [400, .095], [724, .172]], [.99, .75, .83, .77, .80, .56, .29]),
-  contraste: derivada('Contraste', 'Contraste', [[337, .077], [400, .096], [646, .152], [900, .22]], [.95, .75, .84, .80, .76, .55, .27]),
-  gotica: derivada('Gótica', 'Gotica', [[266, .055], [400, .095], [462, .109], [676, .159]], [.91, .74, .75, .71, .73, .56, .18]),
-  deco: derivada('Déco', 'Deco', [[226, .043], [400, .095], [567, .134], [805, .194]], [.97, .73, .80, .79, .77, .56, .24]),
-  bd: derivada('BD', 'BD', [[301, .068], [400, .096], [554, .131], [758, .18]], [.95, .65, .93, .67, .65, .64, .15]),
-  digital: derivada('Digital', 'Digital', [[218, .04], [400, .095], [534, .126], [741, .176]], [.99, .72, .82, .77, .76, .54, .24]),
+  cursiva: derivada('Cursiva', 'Cursiva', [[267, .055], [400, .095], [571, .135], [755, .18]], [1, .73, .76, .73, .69, .53, .25], { ligada: true }),
+  mao: derivada('Mão', 'Mao', [[233, .045], [400, .095], [519, .123], [773, .185]], [.93, .73, .85, .81, .72, .58, .40]),
+  maquina: derivada('Máquina', 'Maquina', [[223, .042], [400, .095], [670, .158]], [1.03, .75, .88, .77, .83, .56, .29]),
+  contraste: derivada('Contraste', 'Contraste', [[250, .05], [400, .095], [646, .152], [900, .22]], [.97, .75, .86, .80, .78, .55, .27]),
+  gotica: derivada('Gótica', 'Gotica', [[257, .052], [400, .095], [462, .109], [700, .165]], [.93, .74, .76, .73, .76, .56, .18]),
+  deco: derivada('Déco', 'Deco', [[223, .042], [400, .095], [567, .134], [827, .2]], [1.05, .73, .88, .79, .79, .56, .24]),
+  bd: derivada('BD', 'BD', [[317, .07], [400, .092], [554, .124], [773, .178]], [.97, .65, .96, .67, .65, .64, .15]),
+  digital: derivada('Digital', 'Digital', [[217, .038], [400, .095], [534, .126], [755, .18]], [1.02, .78, .85, .77, .77, .54, .24]),
 });
 export const eFonte = k => typeof k === 'string' && Object.hasOwn(FONTES, k);
 /** Os ficheiros por chave, para as exportações. */

@@ -1,4 +1,4 @@
-Dito Gótica: fonte variável derivada do desenho normal da Pirata One, que não é variável. Modificações (2026): eixos wght, wdth (62 a 150), ANGL, ROND, WOBL e slnt criados por script, medidas verticais da Dito; nome novo.
+Dito Gótica: fonte variável derivada do desenho normal da Pirata One, que não é variável. Modificações (2026): cada letra redesenhada por script em vários pesos, larguras e alturas; eixos wght, wdth (62 a 150), YTLC, YTUC, ANGL, ROND, WOBL e slnt criados por script, medidas verticais da Dito; nome novo.
 
 Copyright (c) 2012, Rodrigo Fuenzalida, Nicolas Massi (www.taip.com.ar / abc.taip.com.ar), with Reserved Font Name 'Pirata'
 

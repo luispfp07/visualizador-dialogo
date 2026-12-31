@@ -96,7 +96,7 @@ export async function cartazEmContornos(d, op) {
   return { w: W, h: H, titulo: titulo || 'Cartaz da cena', fundo: F.fundo, grupos };
 }
 const mistura = (a, b, q) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * q + parseInt(b.slice(i, i + 2), 16) * (1 - q)).toString(16).padStart(2, '0')).join('');
-const CSS_PALCO = '.block,.goo{position:absolute;inset:0}.line{position:absolute;display:flex;align-items:flex-end;white-space:nowrap;font-family:"Dito",sans-serif}.l{display:inline-block;line-height:1;height:1em}.gap{display:inline-block;width:.22em;height:1px}*{visibility:visible}';
+const CSS_PALCO = '.block,.goo{position:absolute;inset:0}.line{position:absolute;display:flex;align-items:flex-end;white-space:nowrap;font-family:"Dito",sans-serif}.l{display:inline-block;font-variant-numeric:lining-nums proportional-nums;line-height:1;height:1em}.gap{display:inline-block;width:.22em;height:1px}*{visibility:visible}';
 function escuraQueChegue(h) { const l = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.89 / (0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] + 0.05) >= 3; }
 
 const PW = 841.89, PH = 1190.55; // A3 em pontos

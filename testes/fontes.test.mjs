@@ -27,7 +27,7 @@ const PRECISAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 const COMUNS = { wght: [100, 900], wdth: [50, 150], GRAD: [-50, 100], slnt: [-13, 0], opsz: [8, 144], ANGL: [0, 100], ROND: [0, 100], WOBL: [0, 35] };
 const SO_DITO = { wght: [140, 1000], wdth: [25, 151], YTUC: [528, 760], YTLC: [416, 570], XOPQ: [40, 175], YOPQ: [50, 79] };
 
-for (const [nome, precisa] of [['Dito-sub.woff2', { ...COMUNS, ...SO_DITO }], ['DitoSerif-sub.woff2', COMUNS], ...Object.values(FONTES).filter(f => f.derivada).map(f => [f.ficheiro.slice(7), { wght: [400, 670], wdth: [62, 150], slnt: [-13, 0], ANGL: [0, 100], ROND: [0, 100], WOBL: [0, 35] }])]) test(`${nome}: letras e eixos`, () => {
+for (const [nome, precisa] of [['Dito-sub.woff2', { ...COMUNS, ...SO_DITO }], ['DitoSerif-sub.woff2', COMUNS], ...Object.values(FONTES).filter(f => f.derivada).map(f => [f.ficheiro.slice(7), { wght: [400, 670], wdth: [62, 150], YTUC: [528, 760], YTLC: [416, 570], slnt: [-13, 0], ANGL: [0, 100], ROND: [0, 100], WOBL: [0, 35] }])]) test(`${nome}: letras e eixos`, () => {
   const t = tabelas(readFileSync(new URL('../fontes/' + nome, import.meta.url))), l = letras(t.cmap), e = eixos(t.fvar);
   assert.deepEqual([...PRECISAS].filter(c => !l.has(c.codePointAt(0))), [], 'faltam letras');
   for (const [k, [a, b]] of Object.entries(precisa)) { assert.ok(e[k], 'falta o eixo ' + k); assert.ok(e[k][0] <= a && e[k][1] >= b, `${k} vai de ${e[k]} e o motor pede ${a} a ${b}`); }
@@ -45,4 +45,4 @@ test('fontes da cena: as automáticas e as escolhidas em qualquer nível; o que 
   assert.deepEqual(fontesDaCena({ ajustes: { cena: { fonte: 'maquina' }, vozes: { A: { fonte: 'mao' }, B: { fonte: 'inventada' } }, frases: { f1: { fonte: null } } } }), ['dito', 'serif', 'maquina', 'mao']);
 });
 test('só vão para a imagem as fontes que lá aparecem', () => assert.equal(cssDasFontes({ dito: 'd;', serif: 's;', maquina: 'm;' }, '<i style="font-family:&quot;Dito Máquina&quot;">'), 'd;m;'));
-test('haste: interpola entre pesos e fica nos extremos', () => { assert.equal(hasteDe('maquina', 100), .048); assert.equal(hasteDe('maquina', 1000), .172); assert.ok(Math.abs(hasteDe('maquina', 321) - .0715) < 1e-9); });
+test('haste: interpola entre pesos e fica nos extremos', () => { assert.equal(hasteDe('maquina', 100), .042); assert.equal(hasteDe('maquina', 1000), .158); assert.ok(Math.abs(hasteDe('maquina', 311.5) - .0685) < 1e-9); });

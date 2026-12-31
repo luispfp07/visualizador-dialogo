@@ -1,4 +1,4 @@
-Dito Mão: fonte variável derivada do desenho normal da Gochi Hand, que não é variável. Modificações (2026): eixos wght, wdth (62 a 150), ANGL, ROND, WOBL e slnt criados por script, medidas verticais da Dito; nome novo.
+Dito Mão: fonte variável derivada do desenho normal da Gochi Hand, que não é variável. Modificações (2026): cada letra redesenhada por script em vários pesos, larguras e alturas; eixos wght, wdth (62 a 150), YTLC, YTUC, ANGL, ROND, WOBL e slnt criados por script, medidas verticais da Dito; nome novo.
 
 Copyright (c) 2011, Juan Pablo del Peral (juandelperal@htfonts.com), 
 with Reserved Font Names "Gochi" and "Gochi Hand"

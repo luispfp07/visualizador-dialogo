@@ -1,6 +1,7 @@
 // As letras do palco em contornos: o que se vê parado, sem fontes nem imagens, para abrir em qualquer programa de desenho.
 // O browser não dá os contornos de uma fonte variável. O HarfBuzz lê o mesmo ficheiro de fonte e calcula-os com os mesmos eixos.
 // Tudo isto (0,9 MB, além das fontes) só se descarrega quando se exporta em vetores.
+const ALGARISMOS = ['lnum', 'pnum']; // os mesmos algarismos do palco (css/palco.css)
 let LIGADO = null; const ABERTAS = new Map(); // chave → promessa da fonte aberta
 /** Abre as fontes `chaves` (as da cena) e a da interface. Devolve {letra, texto}. Se falhar (sem rede, por exemplo), a tentativa seguinte começa de novo. */
 export async function abrirContornos(urls, chaves = ['dito', 'serif']) {
@@ -9,7 +10,7 @@ export async function abrirContornos(urls, chaves = ['dito', 'serif']) {
   const [interfaceF, ...fs] = await Promise.all(['interface', ...chaves].map(uma)), F = Object.fromEntries(chaves.map((k, i) => [k, fs[i]]));
   return {
     /** Os contornos de uma letra lida por `lerLetras`. */
-    letra: o => F[o.fonte](o.txt, o.eixos).gs.flatMap(g => mover(g.d, [o.m[0], o.m[1], o.m[2], o.m[3], o.m[4] + o.m[0] * g.x, o.m[5] + o.m[1] * g.x])),
+    letra: o => F[o.fonte](o.txt, o.eixos, ALGARISMOS).gs.flatMap(g => mover(g.d, [o.m[0], o.m[1], o.m[2], o.m[3], o.m[4] + o.m[0] * g.x, o.m[5] + o.m[1] * g.x])),
     /** Uma linha de texto da interface (o título e as notas do cartaz). Corta com reticências o que passar de `max`. */
     texto(txt, x, y, tam, peso, al = 'left', max = Infinity) {
       const e = `"wght" ${peso}`; let s = txt; while (s.length > 1 && interfaceF(s, e).avanco * tam > max) s = s.slice(0, -2).trimEnd() + '…';
@@ -27,10 +28,10 @@ async function ligar() {
     const f = new hb.Font(new hb.Face(new hb.Blob(await abrirWoff2(await r.arrayBuffer())), 0)), upem = f.face.upem; f.setScale(upem * ESC, upem * ESC);
     const vistos = new Map(); let eixosAtuais = null;
     /** Uma linha de texto numa posição dos eixos → [{x, d}], x e avanço em altura de letra (em). */
-    return (txt, eixos) => {
+    return (txt, eixos, marcas = []) => {
       const k = eixos + '|' + txt; if (vistos.has(k)) return vistos.get(k);
       if (eixos !== eixosAtuais) { f.setVariations(lerEixos(eixos).map(([t, v]) => new hb.Variation(t, v))); eixosAtuais = eixos; }
-      const b = new hb.Buffer(); b.addText(txt); b.guessSegmentProperties(); hb.shape(f, b);
+      const b = new hb.Buffer(); b.addText(txt); b.guessSegmentProperties(); hb.shape(f, b, marcas.map(t => new hb.Feature(t, 1)));
       const pos = b.getGlyphPositions(), un = upem * ESC, gs = []; let x = 0;
       b.getGlyphInfos().forEach((g, i) => { gs.push({ x: (x + pos[i].xOffset) / un, d: lerCaminho(f.glyphToPath(g.codepoint), 1 / un) }); x += pos[i].xAdvance; });
       const r2 = { gs, avanco: x / un }; vistos.set(k, r2); return r2;

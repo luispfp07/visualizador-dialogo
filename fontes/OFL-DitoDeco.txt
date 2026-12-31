@@ -1,4 +1,4 @@
-Dito Déco: fonte variável derivada do desenho normal da Righteous, que não é variável. Modificações (2026): eixos wght, wdth (62 a 150), ANGL, ROND, WOBL e slnt criados por script, medidas verticais da Dito; nome novo.
+Dito Déco: fonte variável derivada do desenho normal da Righteous, que não é variável. Modificações (2026): cada letra redesenhada por script em vários pesos, larguras e alturas; eixos wght, wdth (62 a 150), YTLC, YTUC, ANGL, ROND, WOBL e slnt criados por script, medidas verticais da Dito; nome novo.
 
 Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)
 (astigma@astigmatic.com), with Reserved Font Names "Righteous"

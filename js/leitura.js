@@ -7,11 +7,12 @@ const junta = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + '
 
 // eixo → [mínimo que se nota, o que faz a subir, o que faz a descer]
 const EFEITO = { wght: [35, 'mais pesada', 'mais leve'], wdth: [5, 'mais larga', 'mais estreita'], YTLC: [18, 'mais alta', 'mais baixa'], ANGL: [15, 'com cantos', null], XOPQ: [20, 'hastes grossas', null], YOPQ: [8, null, 'traços finos'], slnt: [2.5, null, 'inclinada'], ROND: [15, 'macia', null], WOBL: [8, 'ondulada', null] };
-const SEM_SERIF = new Set(['YTLC', 'XOPQ', 'YOPQ']); // só a Dito tem estes eixos
+// só a Dito tem XOPQ e YOPQ; só a Dito Serif não tem YTLC
+const SEM = { serif: new Set(['YTLC', 'XOPQ', 'YOPQ']), derivada: new Set(['XOPQ', 'YOPQ']) };
 
 /** O que um conjunto de diferenças nos eixos se vê fazer, do mais forte para o mais fraco. */
-export function efeitos(dif, serif = false, max = 3) {
-  return Object.entries(EFEITO).filter(([e]) => !(serif && SEM_SERIF.has(e)))
+export function efeitos(dif, fonte = 'dito', max = 3) {
+  return Object.entries(EFEITO).filter(([e]) => !SEM[FONTES[fonte].derivada ? 'derivada' : fonte]?.has(e))
     .map(([e, [min, mais, menos]]) => ({ peso: Math.abs(dif[e] || 0) / min, txt: dif[e] > 0 ? mais : menos }))
     .filter(x => x.txt && x.peso >= 1).sort((a, b) => b.peso - a.peso).slice(0, max).map(x => x.txt);
 }
@@ -19,7 +20,7 @@ export function efeitos(dif, serif = false, max = 3) {
 /** motor.leitura() → as quatro linhas do painel: {causa, medida (texto), nivel (0–1) ou null, faz}. */
 export function descrever(l) {
   // a força não mexe na largura: se a linha ficou apertada por a palavra ser grande, isso diz-se à parte (rodape)
-  const f = efeitos({ ...l.dif.forca, wdth: 0 }, l.serif), r = efeitos(l.dif.ritmo, l.serif), e = efeitos(l.dif.emocao, l.serif), t = [], tam = l.tamanho.forca;
+  const f = efeitos({ ...l.dif.forca, wdth: 0 }, l.fonte), r = efeitos(l.dif.ritmo, l.fonte), e = efeitos(l.dif.emocao, l.fonte), t = [], tam = l.tamanho.forca;
   if (tam > 1.05) f.push('maior'); else if (tam < 0.95) f.push('mais pequena');
   if (l.maiusculas) f.push('em maiúsculas');
   if (l.segura) r.push(`“${l.segura.toLowerCase()}” esticado`);
