@@ -2,6 +2,7 @@
 // Em Corrigir, a frase escolhida abre os controlos de correção (os mesmos da demo v40).
 // Em Ajustar, escolher uma frase diz a que frase e a que voz se aplicam os sliders.
 import * as C from '../correcoes.js';
+import { criarFormas, vestir } from '../forma.js';
 
 const $ = id => document.getElementById(id);
 const EMO = { neutro: 'neutro', alegria: 'alegria', tristeza: 'tristeza', raiva: 'raiva', medo: 'medo', surpresa: 'surpresa', nojo: 'nojo' };
@@ -29,6 +30,15 @@ export function iniciarProva(app) {
   let aReescrever = false; // a frase aberta está em modo de reescrita
   let emEdicao = null; // {id, i, fechar} da palavra que se está a escrever
   let tempoAberto = false; // o "Tempo" da frase fica aberto entre alterações
+
+  // cada frase escreve-se com a forma com que foi dita; a que está aberta para corrigir fica em letra simples
+  const formas = criarFormas(ids => { for (const id of ids) { const li = guardadas.get(id)?.li, f = app.dialogo?.frases.find(x => x.id === id); if (li && f) darForma(li, f); } });
+  function darForma(li, f) { const fs = formas.de(f.id); li.querySelectorAll('.pal').forEach((p, i) => vestir(p, f.palavras[i].texto, fs && fs[i])); }
+  let formasDe = null;
+  function pedirFormas() {
+    const d = app.dialogo; if (!d || d === formasDe || app.ocupado || app.passo !== 'corrigir' && app.passo !== 'ajustar') return;
+    formasDe = d; formas.refazer(d, app.sel || app.motor.fraseEm(app.t));
+  }
 
   const misturaTxt = f => {
     const m = Object.entries(f.emocao_mistura || {}).filter(([k]) => k !== f.emocao && EMO[k]);
@@ -63,6 +73,7 @@ export function iniciarProva(app) {
     if (!frases.length) ol.append(el('li', { class: 'nota' }, q ? `Nenhuma frase tem “${procura.trim()}”.` : filtro === 'duvidas' ? 'Está tudo revisto. Volta a “Todas as frases” ou continua para ajustar.' : 'A cena não tem frases. Escreve a primeira aqui em baixo.'));
     marcarAgora();
     rodar();
+    pedirFormas();
   }
   // Uma linha só se refaz se a frase mudou. A escolhida refaz-se sempre: os controlos dela usam o diálogo atual.
   let guardadas = new Map();
@@ -70,7 +81,7 @@ export function iniciarProva(app) {
     if (f.id === app.sel) { guardadas.delete(f.id); return linha(f, ds); }
     const chave = JSON.stringify([f, ds.map(x => [x.tipo, x.iPal]), idioma()]);
     const g = guardadas.get(f.id); if (g && g.chave === chave) return g.li;
-    const li = linha(f, ds); guardadas.set(f.id, { chave, li }); return li;
+    const li = linha(f, ds); darForma(li, f); guardadas.set(f.id, { chave, li }); return li;
   }
   // põe as linhas por ordem, mexendo só nas que mudaram de sítio
   function por(lis) {
@@ -100,9 +111,9 @@ export function iniciarProva(app) {
     if (dPal.size) mg.append(el('span', { class: 'q' }, 'palavra?'));
     if (dEmo) mg.append(el('span', { class: 'q' }, 'emoção?'));
     mg.append(misturaTxt(f) + (f.momento ? (f.momento_tipo === 'calmo' ? ' · momento calmo' : ' · momento forte') : ''));
-    const li = el('li', { class: 'frase' + (sel ? ' sel' : ''), tabindex: '-1', 'data-id': f.id, 'aria-current': sel ? 'true' : null },
+    const li = el('li', { class: 'frase' + (sel ? ' sel' : ''), tabindex: '-1', 'data-id': f.id, 'aria-current': sel ? 'true' : null, style: `--cor-fala:${corRotulo(f.voz)}` },
       el('span', { class: 't' }, seg(f.inicio), el('span', { class: 'so-leitores' }, ' s,')),
-      el('span', { class: 'quem' }, el('i', { style: `background:${corRotulo(f.voz)}` }), el('span', { class: 'so-leitores' }, 'voz '), f.voz),
+      el('span', { class: 'quem' }, el('span', { class: 'so-leitores' }, 'voz '), f.voz),
       txt, mg);
     if (sel && corrigir) li.append(controlos(f, duvidasF));
     if (sel && corrigir && palavraAberta && palavraAberta.id === f.id) { const bp = barraPalavra(f, palavraAberta.i); if (bp) li.insertBefore(bp, li.querySelector('.edicao')); }

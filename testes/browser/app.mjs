@@ -49,6 +49,17 @@ const PARTES = {
     const p = await abrirApp(); await exemplo(p);
     ver('a cena de exemplo abre com 8 frases', await p.ev(() => document.querySelectorAll('.frase').length) === 8);
     ver('o porquê vem fechado ao abrir', p.fechadoAoAbrir);
+    // a transcrição escreve-se como foi dita: o texto é o mesmo, e cada palavra tem os eixos do palco
+    await p.ate(() => document.querySelectorAll('.pal:not(.com-forma)').length === 0);
+    const fo = await p.ev(() => { const fs = window.__app.dialogo.frases, lis = [...document.querySelectorAll('.frase')], peso = (i, j) => +/"wght" ([\d.]+)/.exec(lis[i].querySelectorAll('.pal')[j].style.fontVariationSettings)[1];
+      return { texto: lis.every((l, i) => l.querySelector('.txt').textContent === fs[i].palavras.map(w => w.texto).join(' ')), forte: peso(3, 1), fraca: peso(1, 0) }; });
+    ver('corrigir: a frase tem a forma da voz, sem mudar o texto', fo.texto && fo.forte > fo.fraca + 200, JSON.stringify(fo));
+    await p.ev(() => document.querySelectorAll('.frase')[1].click()); await dormir(80);
+    ver('corrigir: a frase aberta fica em letra simples', await p.ev(() => document.querySelectorAll('.frase.sel .pal').length === 5 && !document.querySelector('.frase.sel .com-forma')));
+    await p.ev(() => document.querySelectorAll('.frase')[0].click()); await dormir(80);
+    ver('corrigir: ao fechar, a frase volta à forma da voz', await p.ev(() => document.querySelectorAll('.frase')[1].querySelectorAll('.com-forma').length) === 5);
+    await p.ev(() => { const a = window.__app, t = document.getElementById('tempo'); a.irPara(2, true); t.value = 8.3; t.dispatchEvent(new Event('input', { bubbles: true })); }); await dormir(60);
+    ver('parado, um salto no tempo não deixa a frase anterior no palco', await p.ev(() => document.querySelectorAll('#palco .block').length === 1 && !/ESTIVESTE/.test(document.getElementById('palco').textContent)));
     await p.ev(() => window.__app.irPara(8.6, true)); await dormir(80);
     const l = await p.ev(() => ({ txt: document.getElementById('leitura-palavra').textContent, tudo: document.getElementById('leitura-causas').textContent }));
     ver('porquê: a palavra que se ouve, com causa e efeito', l.txt === 'MANHÃ!' && /Força.*mais pesada/.test(l.tudo) && /raiva.*cantos/.test(l.tudo), l.tudo);

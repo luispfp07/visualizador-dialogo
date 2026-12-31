@@ -92,7 +92,7 @@ export function iniciarLinha(app) {
   cv.addEventListener('pointermove', e => {
     if (!ativa()) return; const [x, y] = pos(e);
     if (!pega) { const h = alvo(x, y), n = h.f ? h.f.id : null; cv.style.cursor = { ini: 'ew-resize', fim: 'ew-resize', de: 'ew-resize', ate: 'ew-resize', frase: 'pointer' }[h.tipo] || 'text'; if (n !== sobre) { sobre = n; pintar(); } return; }
-    if (pega.tipo === 'tempo') { app.irPara(T(x)); return pintar(); }
+    if (pega.tipo === 'tempo') { app.arrastar(T(x)); return pintar(); }
     if (pega.tipo === 'de' || pega.tipo === 'ate') { app.definirIntervalo(pega.tipo, Math.max(0, Math.min(dur(), colar(T(x), null)))); return pintar(); }
     if (!pega.mexeu && Math.abs(x - pega.x0) < 4) return;
     if (app.passo !== 'corrigir') return;
