@@ -121,7 +121,7 @@ export function iniciarExportar(app) {
     $('proporcao').value = aj.proporcao || 'video';
     $('proporcao').options[0].textContent = app.video.wh ? `Do vídeo (${app.video.wh[0]}×${app.video.wh[1]})` : 'Do vídeo (sem vídeo: 4:5)';
     if (!escolhida) radio(mp4.video && temImagem() ? 'mp4' : 'mov').checked = true; // com vídeo, o mais pedido é o vídeo pronto
-    $('s-mp4').textContent = !mp4.video ? 'Este browser não grava vídeo. Experimenta o Chrome ou o Edge.' : temImagem() ? `A letra por cima do vídeo${mp4.som ? ', com som' : ', sem som neste browser'}.` : 'Sem vídeo carregado, sai a letra sobre fundo escuro.';
+    $('s-mp4').textContent = !mp4.video ? 'Este browser não grava vídeo. Experimenta o Chrome ou o Edge.' : temImagem() ? `A letra por cima do vídeo${mp4.som ? ', com som' : ', sem som neste browser'}.` : `Sem imagem, sai a letra sobre fundo escuro${app.video.nome && mp4.som ? ', com som' : ''}.`;
     $('exp-movimento').hidden = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 

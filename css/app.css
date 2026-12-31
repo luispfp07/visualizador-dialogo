@@ -236,6 +236,22 @@ select.ficha{padding-right:var(--esp-2)}
 .saida input:focus-visible{outline:0}
 #ecra-exportar .acoes-exportar{position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--esp-3));padding:var(--esp-3);background:var(--cor-prova-fundo)}
 
+/* ---------- microfone ---------- */
+.microfone .nota a{color:inherit}
+.microfone fieldset{border:0;margin:0;padding:0}
+.microfone fieldset:disabled{opacity:.55}
+.mic-nivel{width:120px;height:6px;border-radius:var(--raio-pilula);background:var(--cor-prova-linha);overflow:hidden}
+.mic-nivel i{display:block;height:100%;background:var(--cor-acao-principal);transform-origin:0 50%;transform:scaleX(0)}
+.mic-estado{min-height:1.5em;margin:var(--esp-4) 0 0;font-size:var(--tipo-16)}
+.mic-texto{list-style:none;margin:var(--esp-4) 0 0;padding:0;max-height:38dvh;overflow:auto;font-size:var(--tipo-16)}
+.mic-texto li{display:grid;grid-template-columns:28px minmax(0,1fr);padding:var(--esp-2) 0;border-top:var(--traco-fino) solid var(--cor-prova-linha)}
+.mic-texto b{font-weight:var(--peso-forte)}
+.em-microfone :is(#palco,#palco-vazio,.palco-caixa video){visibility:hidden}
+.em-microfone .palco-caixa{cursor:default}
+.em-microfone .transporte{justify-content:flex-end}
+.em-microfone :is(.transporte > :not(#ecra-inteiro),.linha,.palco-rotulo){display:none}
+.em-microfone .palco-caixa:fullscreen #palco-mic{width:100vw;height:100vh}
+
 /* ---------- câmara: transporte, predefinidos ---------- */
 .velocidade{min-width:var(--esp-alvo-min);min-height:var(--esp-alvo-min);padding:0 var(--esp-2);border:0;border-radius:var(--raio-controlo);background:none;color:var(--cor-camara-texto);font-size:var(--tipo-rotulo);font-weight:var(--peso-forte);cursor:pointer}
 .velocidade:hover{background:var(--cor-camara-fundo-controlo)}

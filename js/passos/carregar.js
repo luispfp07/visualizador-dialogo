@@ -1,6 +1,6 @@
 // Passo 1 · Carregar: vídeo + ficheiro de diálogo (ou a cena de exemplo); oferece retomar uma sessão guardada.
 import { lerDialogo, lerTexto, marca, duracao, ErroDados } from '../dados.js';
-import { lerLocal, lerSessao, listarLocal } from '../historico.js';
+import { lerLocal, lerSessao, lerSom, listarLocal } from '../historico.js';
 import { lerLegendas } from '../legendas.js';
 import { CAPACIDADES } from '../capacidades.js';
 import { chaveAnalise } from './analisar.js';
@@ -31,7 +31,7 @@ export function iniciarCarregar(app) {
   function mostrarCarregados() {
     lista.replaceChildren();
     const item = (rotulo, nome, extra) => { const li = document.createElement('li'); li.append(rotulo + ': '); const b = document.createElement('b'); b.textContent = nome; li.append(b, extra ? ' · ' + extra : ''); lista.append(li); };
-    if (app.video.nome) item('Vídeo', app.video.nome, app.video.wh ? `${app.video.wh[0]}×${app.video.wh[1]}` : '');
+    if (app.video.nome) item(app.video.wh ? 'Vídeo' : 'Som', app.video.nome, app.video.wh ? `${app.video.wh[0]}×${app.video.wh[1]}` : '');
     if (app.dialogo) item('Diálogo', app.nomeJson, `${app.dialogo.frases.length} frases · vozes ${[...new Set(app.dialogo.frases.map(f => f.voz))].sort().map(nomeVoz).join(', ')}`);
     notaLegendas();
     // só vídeo, onde a análise existe: continua-se para Analisar; com .json, para Corrigir
@@ -86,7 +86,7 @@ export function iniciarCarregar(app) {
       const analise = s.chave.startsWith('analise|'), nome = analise ? s.chave.split('|').slice(1, -1).join('|') : s.chave.split('|').slice(0, -1).join('|');
       const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), i = document.createElement('span');
       b.type = 'button'; n.textContent = nome.replace(/(\.corrigido)?\.dialogo\.json$/i, ''); i.textContent = `${analise ? 'análise, ' : ''}${s.dialogo.frases.length} frases, ${minutos(Date.now() - s.quando)}`; b.append(n, i);
-      b.addEventListener('click', () => { app.abrir(s.dialogo, analise ? nome.replace(/\.[^.]+$/, '') + '.dialogo.json' : nome, analise ? {} : { chave: s.chave }); mostrarCarregados(); app.irPasso('corrigir'); app.mensagem(app.video.nome ? 'Sessão retomada.' : 'Sessão retomada. Para ouvir a cena, volta a escolher o vídeo em Carregar.'); });
+      b.addEventListener('click', async () => { const som = await lerSom(s.chave); if (som) await app.carregarVideo(som).catch(() => {}); app.abrir(s.dialogo, analise ? nome.replace(/\.[^.]+$/, '') + '.dialogo.json' : nome, analise ? {} : { chave: s.chave }); mostrarCarregados(); app.irPasso('corrigir'); app.mensagem(app.video.nome || som ? 'Sessão retomada.' : 'Sessão retomada. Para ouvir a cena, volta a escolher o vídeo em Carregar.'); });
       li.append(b); return li;
     }));
   }

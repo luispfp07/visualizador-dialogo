@@ -46,8 +46,13 @@ Testes refeitos para a interface e o motor novos: node --test 37/37, fluxo 39/39
 - Corrigido: saltar para além do fim de um vídeo mais curto que o diálogo puxava o tempo para o fim do vídeo.
 - Concordância com o caderno na Hereditary (o caderno também erra, ex.: "Hey, Dad." onde se diz "Peter."; não é verdade objetiva): texto 94,7% (WER 5,3%), quem fala 91%, emoção 37/65, intensidade r = 0,88.
 
-## Microfone em tempo real (29 dez, protótipo)
-Página à parte, `microfone.html`, sem ligação a partir da app. Conceito escolhido pelo Luís: palavra a palavra, e a emoção afina a frase no fim.
+## Microfone em tempo real (29 dez; na app desde 31 dez)
+Segundo modo de entrada, ao lado do vídeo: "Falar ao microfone" em Carregar abre o passo Microfone (js/passos/microfone.js). `microfone.html` é o mesmo com o palco no ecrã todo. Os dois usam js/microfone/gravador.js, que abre os modelos, liga o som ao palco e entrega o resultado sem conhecer a página.
+- Depois de "Parar", a gravação (.wav e .dialogo.json) abre-se como a cena de um vídeo: Corrigir, Ajustar e Exportar são os mesmos. Som e texto ficam no IndexedDB e aparecem em "Continuar onde ficaste".
+- "Acabar já" salta a releitura da emoção de cada frase: ficam as leituras feitas enquanto se falava. Sem isso, no contentor (sem placa gráfica) a espera foi de 10 s para 17 s de fala.
+- Sair do passo a meio de uma gravação para-a e abre-a. Entrar em Analisar fecha os modelos do microfone, para libertar memória.
+- Teste de ponta a ponta: `node testes/browser/microfone-app.mjs SOM.wav pt 16` (com testes/analise/servidor.mjs a correr).
+Conceito escolhido pelo Luís: palavra a palavra, e a emoção afina a frase no fim.
 - `js/microfone/`: captura.js (16 kHz, sem ganho automático), medidas.js (volume, agudos, tom, força relativa a quem fala, deteção de fala), ouvinte.js (o modelo de transcrição em tempo real), texto.js (parte as palavras em frases, decide a emoção), sessao.js (junta tudo, sem ecrã), palco.js (usa o motor sem o alterar; as letras deslizam entre composições), ouvir.js (três trabalhadores, todos no processador: Kroko, emotion2vec+ e WeSpeaker).
 - Transcrição: [Kroko ASR](https://huggingface.co/Banafo/Kroko-ASR), modelos da comunidade (CC BY-SA), 156 MB por língua, versão "64". Ouve blocos de 1,28 s uma só vez e não volta atrás. Uma palavra entra quando já não pode receber mais letras; a pontuação pode chegar no bloco seguinte.
 - A barra mostra o atraso: do fim da palavra dita até ela aparecer. "Guardar som e texto" dá um .wav e um .dialogo.json que abrem na app.
