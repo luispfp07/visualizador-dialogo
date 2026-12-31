@@ -81,3 +81,10 @@ As receitas de emoção, a composição e o tempo do motor não mudaram. Novo à
 - Exportar: um fotograma igual ao anterior já não se volta a desenhar. Na cena de exemplo repete-se 1 em cada 6. Comparadas 300 imagens com a versão anterior: 299 iguais byte a byte, uma (a de 1,44 s) com 434 píxeis diferentes, que a olho não se notam; a causa ficou por apurar.
 - Corrigido: com a Emoção a 0, a raiva ainda engrossava as palavras fortes. Com a Emoção a 1 (o normal) nada muda.
 - Corrigido: na linha do tempo o texto que não cabe acaba em reticências; o interruptor do vídeo só aparece quando há vídeo.
+
+## 31 dez 2026 (tarde): a letra fala em todo o lado
+Reforço da identidade "Prova tipográfica", escolhido pelo Luís entre três propostas. O motor e as cores das vozes não mudaram.
+- **Corrigir**: cada frase da lista escreve-se com os eixos com que aparece no palco (js/forma.js: um segundo motor, escondido, compõe uma frase de cada vez, primeiro a que está à vista). A frase aberta para corrigir fica em Atkinson. A letra da voz (A, B…) acompanha sempre a cor.
+- **Passos, títulos e Exportar** usam o Dito; os botões, campos e notas continuam em Atkinson (tokens `--dito-baixo`, `--dito-alto`, `--dito-titulo`).
+- **Microfone**: as quatro palavras "Fala", do sussurro ao grito, são o medidor do volume enquanto se grava.
+- Corrigido: parado, um salto no tempo deixava a frase anterior por cima da nova (`app.arrastar`, em js/main.js).

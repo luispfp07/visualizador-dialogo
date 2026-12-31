@@ -15,13 +15,16 @@ export function iniciarMicrofone(app) {
   if (!ha) return;
   const opcoes = () => ({ idioma: $('mic-lingua').value, vozes: +$('mic-pessoas').value, emocao: $('mic-emocao').checked });
   const avisar = t => { $('mic-aviso').textContent = t; $('mic-aviso').hidden = !t; }, estado = t => { $('mic-estado').textContent = t; };
+  // “Fala”, do sussurro ao grito, é o medidor: acende-se a palavra que corresponde ao volume
+  const degraus = [...$('mic-fala').children];
+  function nivel(v) { const n = v < 0.12 ? -1 : Math.min(degraus.length - 1, Math.floor((v - 0.12) / 0.88 * degraus.length)); degraus.forEach((e, i) => e.classList.toggle('aceso', i === n)); }
   const local = () => (app.fonteModelos || '').startsWith('local:') ? app.fonteModelos.slice(6) : null;
 
   function botao() {
     const aGravar = !!g?.aGravar, b = $('mic-falar');
     b.textContent = aGravar ? 'Parar' : !g?.pronto($('mic-lingua').value) ? 'Preparar o microfone' : feito ? 'Gravar outra vez' : 'Falar';
     b.disabled = ocupado; b.classList.toggle('principal', !feito || aGravar);
-    $('mic-opcoes').disabled = aGravar || ocupado; $('mic-continuar').hidden = !feito || aGravar || ocupado; $('mic-nivel').hidden = !aGravar;
+    $('mic-opcoes').disabled = aGravar || ocupado; $('mic-continuar').hidden = !feito || aGravar || ocupado; $('mic-fala').classList.toggle('a-ouvir', aGravar); if (!aGravar) nivel(0);
   }
   // com o microfone, o palco é dele; depois de gravar, volta a ser o da cena, já com a gravação aberta
   function palco(sim) { $('app').classList.toggle('em-microfone', sim); $('palco-mic').hidden = !sim; }
@@ -42,7 +45,7 @@ export function iniciarMicrofone(app) {
   async function preparar() {
     if (!g) {
       m ??= await import('../microfone/gravador.js');
-      g = new m.Gravador({ palco: $('palco-mic'), local: local(), aoEstado: estado, aoAviso: avisar, aoMudar: escrever, aoQuadro: (s, v) => { $('mic-nivel').firstElementChild.style.transform = `scaleX(${v.toFixed(3)})`; } });
+      g = new m.Gravador({ palco: $('palco-mic'), local: local(), aoEstado: estado, aoAviso: avisar, aoMudar: escrever, aoQuadro: (s, v) => nivel(v) });
       window.__gravador = g; // para os testes
     }
     await g.preparar(opcoes());

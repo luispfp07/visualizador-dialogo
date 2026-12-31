@@ -45,7 +45,7 @@
 <main class="app" id="app">
   <section class="prova" aria-label="Texto da cena">
     <header class="topo">
-      <span class="marca"><span class="marca-longa">Visualizador de </span>Diálogo</span>
+      <span class="marca">Diálogo</span>
       <nav class="passos" aria-label="Passos">
         <a href="#carregar" data-passo="carregar">Carregar</a>
         <a href="#microfone" data-passo="microfone" hidden>Microfone</a>
@@ -100,7 +100,7 @@
     <!-- ANALISAR (só no endereço próprio: precisa de descarregar modelos e de fios) -->
     <div class="ecra" id="ecra-analisar" hidden>
       <div class="exportar">
-        <h1>Analisar o vídeo</h1>
+        <h1 class="titulo-passo">Analisar o vídeo</h1>
         <p class="lede">A análise corre neste computador, sem enviar o vídeo para lado nenhum. Separa a voz da música, transcreve, descobre quem fala, mede a voz e lê a emoção. No fim, abre-se a correção.</p>
         <div class="campos">
           <label class="campo">Quantas pessoas falam
@@ -125,7 +125,8 @@
     <!-- MICROFONE (só no endereço próprio, como a análise) -->
     <div class="ecra" id="ecra-microfone" hidden>
       <div class="exportar microfone">
-        <h1>Falar ao microfone</h1>
+        <h1 class="so-leitores">Falar ao microfone</h1>
+        <div class="mic-fala" id="mic-fala" aria-hidden="true"><span>Fala</span><span>Fala</span><span>Fala</span><span>Fala</span></div>
         <p class="lede">Cada palavra aparece pouco depois de a dizeres, com a força da tua voz. No fim, a gravação abre-se na correção, como a cena de um vídeo. O som não sai deste computador.</p>
         <fieldset class="campos" id="mic-opcoes">
           <legend class="so-leitores">Antes de falar</legend>
@@ -139,7 +140,6 @@
           <button type="button" class="botao principal" id="mic-falar">Preparar o microfone</button>
           <button type="button" class="botao principal" id="mic-continuar" hidden>Continuar para a correção</button>
           <button type="button" class="botao" id="mic-saltar" hidden>Acabar já</button>
-          <div class="mic-nivel" id="mic-nivel" aria-hidden="true" hidden><i></i></div>
         </div>
         <p class="mic-estado" id="mic-estado" role="status"></p>
         <p class="erro" id="mic-aviso" role="alert" hidden></p>
@@ -185,7 +185,7 @@
     <!-- EXPORTAR -->
     <div class="ecra" id="ecra-exportar" hidden>
       <div class="exportar">
-        <h1>Exportar</h1>
+        <h1 class="titulo-passo">Exportar</h1>
         <div id="exp-opcoes">
         <fieldset class="saidas" id="saidas">
           <legend class="so-leitores">O que queres exportar</legend>

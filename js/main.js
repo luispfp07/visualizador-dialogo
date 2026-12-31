@@ -196,7 +196,9 @@ const videoServe = () => app.temVideo() && app.t < (video.duration || 0) - 0.03;
 // ouvir só um troço (a frase) e parar no fim dele
 app.tocarTroco = (a, b) => { app.repetir = null; app.irPara(Math.max(0, a), true); app.parar = null; app.tocar(true); app.parar = b; };
 btTocar.addEventListener('click', () => { app.parar = null; app.tocar(); });
-tempo.addEventListener('input', () => app.irPara(+tempo.value));
+// parado, um salto para outra frase desenha-a já entrada: sem isto, a anterior ficava por cima a meio da saída
+app.arrastar = t => app.irPara(t, Math.abs(t - app.t) > 0.3 || motor.fraseEm(t) !== motor.fraseEm(app.t));
+tempo.addEventListener('input', () => app.arrastar(+tempo.value));
 video.addEventListener('ended', () => { if (!app.aTocar) return; /* 28 dez: saltar para além do fim de um vídeo mais curto também dispara 'ended' e puxava o tempo para trás */ if (app.t < app.duracao() - 0.1) { app.t = video.duration; ultimo = null; } else app.tocar(false); });
 const VELOCIDADES = [1, 0.75, 0.5, 1.5];
 $('velocidade').addEventListener('click', () => {
