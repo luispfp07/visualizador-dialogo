@@ -18,7 +18,8 @@ svg{width:20px;height:20px;flex:none}
 .prova{display:flex;flex-direction:column;min-height:0;border-right:var(--traco-fino) solid var(--cor-prova-borda)}
 .topo{display:flex;align-items:center;gap:var(--esp-4);padding:var(--esp-2) var(--esp-4) 0 var(--esp-6);border-bottom:var(--traco-fino) solid var(--cor-prova-borda)}
 .marca,.passos a{flex:none}
-.marca{font-family:var(--tipo-lettering);font-size:var(--tipo-26);line-height:1;font-variation-settings:var(--dito-titulo);white-space:nowrap}
+.marca{display:block;height:29px;width:auto} /* desenhada por ferramentas/marca.py */
+.marca-grito{fill:var(--cor-voz-laranja-rotulo)}.marca-sussurro{fill:var(--cor-voz-lilas-rotulo)}
 .passos{display:flex;align-self:end}
 .passos a{white-space:nowrap;margin-bottom:-1px;display:inline-flex;align-items:center;min-height:var(--esp-alvo-min);padding:0 var(--esp-3);color:var(--cor-prova-texto-secundario);text-decoration:none;border-bottom:var(--traco-marca) solid transparent;font-family:var(--tipo-lettering);font-size:var(--tipo-passo);font-variation-settings:var(--dito-baixo)}
 .passos a:hover{color:var(--cor-prova-texto)}
@@ -445,7 +446,7 @@ select.ficha{padding-right:var(--esp-2)}
 @media (max-width:1200px){.com-leitura #painel-texto{display:none}}
 @media (max-width:1080px){.marca{display:none}} /* os passos precisam da largura toda */
 /* portátil pequeno ou janela a meio: o Dito encolhe para os passos e as frases caberem */
-@media (min-width:901px) and (max-width:1200px){.topo{gap:var(--esp-2)}.historico{gap:0}.historico .icone{width:36px}.marca{font-size:var(--tipo-21)}.passos a{font-size:var(--tipo-16);padding-inline:var(--esp-2)}.frase:not(.sel) .txt{font-size:var(--tipo-26)}}
+@media (min-width:901px) and (max-width:1200px){.topo{gap:var(--esp-2)}.historico{gap:0}.historico .icone{width:36px}.marca{height:24px}.passos a{font-size:var(--tipo-16);padding-inline:var(--esp-2)}.frase:not(.sel) .txt{font-size:var(--tipo-26)}}
 @media (min-width:901px) and (max-width:1200px){.app.com-leitura{--camara-fixa:330px}.app.com-leitura[data-passo="ajustar"]{--camara-fixa:360px}}
 /* com o cartaz à frente, a linha do tempo não muda nada: não parece ativa */
 .app.em-cartaz .linha{pointer-events:none}.app.em-cartaz .linha>*{opacity:.35}

@@ -88,3 +88,8 @@ Reforço da identidade "Prova tipográfica", escolhido pelo Luís entre três pr
 - **Passos, títulos e Exportar** usam o Dito; os botões, campos e notas continuam em Atkinson (tokens `--dito-baixo`, `--dito-alto`, `--dito-titulo`).
 - **Microfone**: as quatro palavras "Fala", do sussurro ao grito, são o medidor do volume enquanto se grava.
 - Corrigido: parado, um salto no tempo deixava a frase anterior por cima da nova (`app.arrastar`, em js/main.js).
+
+## Marca (31 dez)
+"A mesma letra, duas vozes": um D cortado a meio, em cima Dito preta (grito), em baixo Dito fina (sussurro), nas cores das vozes A e B. No nome, o peso desce de letra para letra.
+- `python3 ferramentas/marca.py` desenha tudo a partir da fonte e dos tokens: icone.svg, marca/*.svg e o logótipo do topo em index.html. `node ferramentas/marca_png.mjs` faz partilha.png e icone-180.png.
+- O favicon tem a metade fina mais grossa do que o símbolo grande, para se ver a 16 px.
