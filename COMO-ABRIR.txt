@@ -1,5 +1,5 @@
 Visualizador de Diálogo
-Versão de 28 de dezembro de 2026, com tinta clara ou escura
+Versão de 31 de dezembro de 2026, com Porquê, comparação com legenda e cartaz
 
 NO MAC
 Faz duplo clique em "Abrir.command". A app abre no browser em http://localhost:8770/.

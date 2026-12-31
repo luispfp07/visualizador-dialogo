@@ -92,7 +92,7 @@
           <h2 id="t-recentes">Continuar onde ficaste</h2>
           <ul id="lista-recentes"></ul>
         </section>
-        <p class="sem-video" id="sem-video">Sem vídeo à mão? <button type="button" class="botao-texto" id="exemplo">Abre a cena de exemplo</button></p>
+        <p class="sem-video" id="sem-video">Sem vídeo à mão? <button type="button" class="botao-texto" id="exemplo">Abre a cena de exemplo</button><span class="nota">A cena de exemplo foi escrita à mão: não tem som e os valores são inventados, para mostrar o efeito.</span></p>
         <p class="nota" id="nota-privada">O vídeo não sai deste computador. Na primeira análise, o browser descarrega cerca de 1,3 GB de modelos e guarda-os para as próximas.</p>
       </div>
     </div>
@@ -192,10 +192,22 @@
           <label class="saida"><input type="radio" name="saida" value="mp4"><span><b>Vídeo pronto a publicar</b><small id="s-mp4">A letra por cima do vídeo, com som.</small></span><em>.mp4</em></label>
           <label class="saida"><input type="radio" name="saida" value="mov" checked><span><b>Camada transparente</b><small>Só a letra, em ProRes 4444. Abre no After Effects, Premiere, Final Cut e DaVinci.</small></span><em>.mov</em></label>
           <label class="saida"><input type="radio" name="saida" value="png"><span><b>Sequência de imagens</b><small>Um PNG transparente por fotograma, para os programas que não leem ProRes.</small></span><em>.zip</em></label>
+          <label class="saida"><input type="radio" name="saida" value="lado"><span><b>Comparação lado a lado</b><small id="s-lado">A mesma cena com uma legenda normal e com a letra.</small></span><em>.mp4</em></label>
+          <label class="saida"><input type="radio" name="saida" value="cartaz"><span><b>Cartaz da cena</b><small>Todas as falas numa folha A3, pronta a imprimir.</small></span><em id="ext-cartaz">.pdf</em></label>
         </fieldset>
+        <div id="exp-cartaz" hidden>
+        <h2 class="grupo">Cartaz</h2>
+        <div class="campos">
+          <label class="campo campo-largo">Título<input type="text" id="cartaz-titulo" maxlength="80" autocomplete="off"></label>
+          <label class="campo">Fundo
+            <select id="cartaz-fundo"><option value="papel">Papel</option><option value="escuro">Escuro</option><option value="transparente">Transparente</option></select></label>
+          <label class="campo">Ficheiro
+            <select id="cartaz-tipo"><option value="pdf">PDF</option><option value="png">PNG</option></select></label>
+        </div>
+        </div>
         <h2 class="grupo">Aspeto</h2>
         <div class="campos">
-          <label class="campo">Proporção
+          <label class="campo" id="proporcao-l">Proporção
             <select id="proporcao"><option value="video">Do vídeo</option><option value="4:5">4:5</option><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select></label>
           <label class="campo">Cor
             <select id="cor-modo"><option value="voz">Por voz e emoção</option><option value="unica">Uma só cor</option></select></label>
@@ -204,6 +216,7 @@
             <select id="cor-tinta" aria-describedby="cor-tinta-nota"><option value="auto">Automática</option><option value="clara">Clara</option><option value="escura">Escura</option></select></label>
         </div>
         <p class="nota" id="cor-tinta-nota"></p>
+        <div id="exp-medidas">
         <h2 class="grupo">Tamanho e duração</h2>
         <div class="campos">
           <label class="campo">Lado menor
@@ -215,12 +228,13 @@
           <button type="button" class="botao-texto" id="exp-tudo">Cena toda</button>
         </div>
         </div>
-        <p class="nota" id="exp-info"></p>
+        </div>
         <p class="nota" id="exp-movimento" hidden>O teu sistema pede menos movimento, por isso a pré-visualização está mais calma. A exportação sai sempre com o movimento todo.</p>
         <p class="erro" id="exp-safari" hidden>Este browser não deixa gravar vídeo nem imagens a partir desta app (acontece em versões antigas do Safari). Para isso, abre-a no Chrome, no Edge ou no Firefox. As legendas e o .json funcionam aqui.</p>
         <div class="acoes-exportar">
           <button type="button" class="botao principal" id="exp-ir">Exportar .mov</button>
           <button type="button" class="botao" id="exp-parar" hidden>Cancelar</button>
+          <p class="nota" id="exp-info"></p>
         </div>
         <div class="progresso" id="exp-progresso" hidden><div id="exp-barra"></div></div>
         <p class="nota" id="exp-msg" role="status" aria-live="polite"></p>
@@ -240,6 +254,8 @@
       <video id="video" playsinline preload="auto"></video>
       <div id="palco" class="palco"></div>
       <div id="palco-mic" class="palco" aria-hidden="true" hidden></div>
+      <canvas id="palco-legenda" class="palco" aria-hidden="true" hidden></canvas>
+      <canvas id="palco-cartaz" role="img" aria-label="Pré-visualização do cartaz da cena" hidden></canvas>
       <p class="palco-vazio" id="palco-vazio" hidden>A pré-visualização aparece aqui depois de carregares a cena.</p>
     </div>
     <p class="palco-rotulo" id="palco-rotulo" hidden></p>
@@ -248,10 +264,17 @@
       <input type="range" id="tempo" min="0" max="1" step="0.01" value="0" aria-label="Tempo da cena" disabled>
       <span class="tempo" id="tempo-txt">0,0 s</span>
       <button type="button" class="velocidade" id="velocidade" title="Velocidade da pré-visualização" aria-label="Velocidade: 1×">1×</button>
+      <button type="button" class="velocidade" id="ver-legenda" aria-pressed="false" title="Comparar com uma legenda normal (L)">Legenda</button>
+      <button type="button" class="velocidade" id="ver-leitura" aria-pressed="false" title="Mostrar o que a voz fez à letra (P)" hidden>Porquê</button>
       <button type="button" class="interruptor" id="mostrar-video" role="switch" aria-checked="false" disabled title="Mostrar ou esconder o vídeo por trás do texto (V)"><span class="trilho" aria-hidden="true"><span class="botao-trilho"></span></span>Vídeo</button>
       <button type="button" class="interruptor" id="com-movimento" role="switch" aria-checked="false" hidden title="O sistema pede menos movimento; liga para ver a animação como vai ser exportada"><span class="trilho" aria-hidden="true"><span class="botao-trilho"></span></span>Movimento</button>
       <button type="button" class="icone claro" id="ecra-inteiro" aria-label="Ecrã inteiro" title="Ecrã inteiro (F)"><svg><use href="#i-ecra"/></svg></button>
     </div>
+
+    <section class="leitura" id="leitura" aria-label="Porque é que a letra tem esta forma" hidden>
+      <div class="leitura-letra"><div class="leitura-caixa" aria-hidden="true"><span id="leitura-palavra"></span></div><p id="leitura-eixos"></p></div>
+      <dl class="leitura-causas" id="leitura-causas"></dl>
+    </section>
 
     <div class="painel rolar" id="painel-ajustar" hidden>
       <div class="ambito" role="group" aria-label="O que estás a ajustar">

@@ -4,10 +4,12 @@ import { percorrer } from './fotogramas.js';
 import { criarProRes } from './prores.js';
 import { escreverContentor } from './contentor.js';
 import { descodificar } from '../som.js';
+import { desenharLegenda, legendaEm } from '../legenda.js';
 
 export async function exportarMov(motor, op) {
   const { OW, OH, fps } = op, codificar = criarProRes(OW, OH), amostras = [];
-  const ok = await percorrer(motor, op, (cv, ctx) => {
+  const ok = await percorrer(motor, op, (cv, ctx, _, repetida) => {
+    if (repetida) { amostras.push({ ...amostras.at(-1) }); return; }
     const d = codificar(ctx.getImageData(0, 0, OW, OH).data);
     amostras.push({ dados: new Blob([d]), tam: d.length, dur: 1, chave: true }); // em Blob, o browser pode passá-lo para o disco
   });
@@ -67,9 +69,10 @@ async function codificarSom(ficheiro, t0, t1) {
   return { codec: 'aac', saltar, ouvir: Math.min(n, amostras.length * 1024 - saltar), escala: AAC.sampleRate, canais: 2, debito: AAC.bitrate, descricao, amostras };
 }
 
-/** op: o de `percorrer` + {video: ficheiro|null, comImagem, fundo, comSom}. */
+/** op: o de `percorrer` + {video: ficheiro|null, comImagem, fundo, comSom, comparar?: diálogo}.
+ *  Com `comparar`, saem duas imagens: a cena com uma legenda normal e, ao lado (ou por baixo, se for deitada), a mesma cena com a letra. */
 export async function exportarMp4(motor, op) {
-  const { OW, OH, fps, t0, t1, fundo } = op, cfg = await configurar(OW, OH, fps);
+  const { OW, OH, fps, t0, t1, fundo, comparar } = op, dx = comparar && OW <= OH ? OW : 0, dy = comparar && !dx ? OH : 0, TW = OW + dx, TH = OH + dy, cfg = await configurar(TW, TH, fps);
   if (!cfg) throw new Error('este browser não consegue gravar vídeo neste tamanho. Experimenta 1080 px');
   let v = null, url = null;
   if (op.video && op.comImagem) {
@@ -77,7 +80,7 @@ export async function exportarMp4(motor, op) {
     await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('não consegui voltar a ler o vídeo')); });
     if (!v.videoWidth) v = null;
   }
-  const cv = document.createElement('canvas'); cv.width = OW; cv.height = OH; const ctx = cv.getContext('2d', { alpha: false });
+  const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH; const ctx = cv.getContext('2d', { alpha: false });
   const amostras = []; let descricao = null, erro = null;
   const enc = new VideoEncoder({ output: (c, m) => { if (m && m.decoderConfig && m.decoderConfig.description) { const d = m.decoderConfig.description; descricao = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0)); }
     const d = new Uint8Array(c.byteLength); c.copyTo(d); amostras.push({ dados: new Blob([d]), tam: d.length, dur: 1, chave: c.type === 'key', q: Math.round(c.timestamp * fps / 1e6) }); }, error: e => { erro = e; } });
@@ -85,12 +88,13 @@ export async function exportarMp4(motor, op) {
     enc.configure(cfg);
     const ok = await percorrer(motor, op, async (letra, _, i) => {
       if (erro) throw erro;
-      ctx.fillStyle = fundo; ctx.fillRect(0, 0, OW, OH);
+      ctx.fillStyle = fundo; ctx.fillRect(0, 0, TW, TH);
       if (v) {
         await procurarFotograma(v, Math.min(Math.max(0, v.duration - 0.01), t0 + (i + 0.25) / fps)); // um pouco dentro do fotograma, para não cair no anterior
-        const k = Math.max(OW / v.videoWidth, OH / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k; ctx.drawImage(v, (OW - w) / 2, (OH - h) / 2, w, h);
+        const k = Math.max(OW / v.videoWidth, OH / v.videoHeight); const sw = OW / k, sh = OH / k; for (const m of comparar ? [0, 1] : [0]) ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, m * dx, m * dy, OW, OH);
       }
-      ctx.drawImage(letra, 0, 0);
+      ctx.drawImage(letra, dx, dy);
+      if (comparar) desenharLegenda(ctx, OW, OH, legendaEm(comparar, t0 + i / fps));
       const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
       enc.encode(f, { keyFrame: i % (fps * 2) === 0 }); f.close();
       while (enc.encodeQueueSize > 6 && !erro) await new Promise(r => setTimeout(r, 2));
@@ -98,7 +102,7 @@ export async function exportarMp4(motor, op) {
     if (!ok) return null;
     await enc.flush(); if (erro) throw erro;
     amostras.forEach((a, i) => { a.desvio = a.q - i; }); // se o codificador trocar a ordem, a hora de mostrar corrige-se aqui
-    const faixas = [{ codec: 'h264', W: OW, H: OH, escala: fps, amostras, descricao }], n = amostras.length;
+    const faixas = [{ codec: 'h264', W: TW, H: TH, escala: fps, amostras, descricao }], n = amostras.length;
     const som = op.comSom && op.video ? await codificarSom(op.video, t0, t0 + n / fps) : null;
     if (som) faixas.push(som);
     return { ficheiro: escreverContentor(faixas), n, som: !!som };

@@ -5,6 +5,12 @@ Cada troca tem de acontecer o número exato de vezes previsto, senão o script p
 Uso: python3 extrair_motor.py [caminho/vozes_v40.html]"""
 import re, sys, pathlib
 
+# Desde 28 de dezembro de 2026 o motor edita-se à mão: gerá-lo outra vez apagava as emoções atuais.
+if '--apagar-o-motor-atual' not in sys.argv:
+    sys.exit('Parado: js/motor/motor.js já não é gerado. Correr isto apagava as receitas de emoção atuais.\n'
+             'Edita js/motor/motor.js à mão. (Para gerar mesmo assim: --apagar-o-motor-atual)')
+sys.argv.remove('--apagar-o-motor-atual')
+
 AQUI = pathlib.Path(__file__).resolve().parent
 V40 = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else AQUI.parents[2] / 'expressividade/demo-v40/vozes_v40.html'
 SAIDA = AQUI.parent / 'js/motor/motor.js'

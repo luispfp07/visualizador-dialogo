@@ -1,25 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { cenaTeste } from './cena.mjs';
 import { lerDialogo } from '../js/dados.js';
 import { definir, resolver } from '../js/ajustes.js';
 import * as C from '../js/correcoes.js';
 
-const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-const H = () => lerDialogo(readFileSync(join(RAIZ, 'exemplos/hereditary.dialogo.json'), 'utf8'));
+const H = () => lerDialogo(cenaTeste());
 const texto = f => f.palavras.map(p => p.texto).join(' ');
 
 test('reescrever uma palavra; várias palavras dividem o tempo', () => {
   const d = H(), f = d.frases[27];
-  const a = C.reescreverPalavra(d, f.id, 3, 'mum!');
-  assert.equal(texto(a.frases[27]), 'I am your mum!');
-  const b = C.reescreverPalavra(d, f.id, 0, 'Look I');
+  const a = C.reescreverPalavra(d, f.id, 3, 'mana!');
+  assert.equal(texto(a.frases[27]), 'Eu sou tua mana!');
+  const b = C.reescreverPalavra(d, f.id, 0, 'Olha eu');
   const ws = b.frases[27].palavras;
   assert.equal(ws.length, 5);
   assert.equal(ws[0].inicio, f.palavras[0].inicio); assert.equal(ws[1].fim, f.palavras[0].fim);
-  assert.equal(texto(d.frases[27]), 'I am your mother!', 'o original não muda');
+  assert.equal(texto(d.frases[27]), 'Eu sou tua irmã!', 'o original não muda');
 });
 test('apagar a única palavra apaga a frase', () => {
   const d = H(), f = d.frases.find(x => x.palavras.length === 1);
@@ -49,16 +46,16 @@ test('cortar: a frase nova tem id novo e herda o ajuste', () => {
   d.ajustes = definir({}, 'frase', f.id, 'emocao', 0);
   const c = C.cortarFrase(d, f.id, 2);
   assert.equal(c.frases.length, d.frases.length + 1);
-  assert.equal(texto(c.frases[27]), 'I am'); assert.equal(texto(c.frases[28]), 'your mother!');
+  assert.equal(texto(c.frases[27]), 'Eu sou'); assert.equal(texto(c.frases[28]), 'tua irmã!');
   assert.notEqual(c.frases[28].id, f.id);
   assert.equal(new Set(c.frases.map(x => x.id)).size, c.frases.length);
   assert.equal(resolver(c.ajustes, c.frases[28]).emocao, 0);
   assert.equal(c.frases[28].inicio, f.palavras[2].inicio);
 });
 test('momento numa palavra isola-a numa frase própria', () => {
-  const d = H(), f = d.frases[24]; // Just fucking say it.
+  const d = H(), f = d.frases[24]; // Diz lá isso já.
   const c = C.momentoNaPalavra(d, f.id, 1, 'forte');
-  assert.deepEqual(c.frases.slice(24, 27).map(texto), ['Just', 'fucking', 'say it.']);
+  assert.deepEqual(c.frases.slice(24, 27).map(texto), ['Diz', 'lá', 'isso já.']);
   assert.ok(c.frases[25].momento && c.frases[25].momento_tipo === 'forte');
   assert.equal(new Set(c.frases.map(x => x.id)).size, c.frases.length);
 });
@@ -66,7 +63,6 @@ test('dúvidas: da menor confiança para a maior', () => {
   const ds = C.duvidas(H());
   assert.ok(ds.length > 0);
   for (let i = 1; i < ds.length; i++) assert.ok(ds[i].confianca >= ds[i - 1].confianca);
-  console.log('dúvidas na Hereditary:', ds.length, ds.slice(0, 4).map(x => x.tipo + ' ' + x.confianca).join(', '));
 });
 
 test('ajustar o tempo de uma frase estica as palavras e mantém a ordem', () => {

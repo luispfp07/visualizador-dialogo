@@ -30,6 +30,8 @@ export function iniciarLinha(app) {
   }
   new ResizeObserver(medir).observe(cv.parentElement);
 
+  // o texto que não cabe acaba em reticências, em vez de ser cortado a meio de uma letra
+  function encurtar(s, max) { if (ctx.measureText(s).width <= max) return s; let a = 0, b = s.length; while (a < b) { const m = (a + b + 1) >> 1; if (ctx.measureText(s.slice(0, m).trimEnd() + '…').width <= max) a = m; else b = m - 1; } return a ? s.slice(0, a).trimEnd() + '…' : ''; }
   function desenhar() {
     ctx.fillStyle = COR.fundo; ctx.fillRect(0, 0, W, H);
     // régua
@@ -53,13 +55,13 @@ export function iniciarLinha(app) {
       ctx.globalAlpha = sel ? 0.28 : 0.75; ctx.fillStyle = sel ? COR.sobre : c;
       for (const p of f0.palavras) { const px = X(a + (p.inicio - f0.inicio) * k), h = Math.max(2, alt * 0.55 * (p.intensidade ?? 0.5)); ctx.fillRect(px, y + alt - h, Math.max(1, (p.fim - p.inicio) * k * pps - 1), h); }
       ctx.globalAlpha = 1;
-      if (w > 30 && alt >= 16) { ctx.fillStyle = sel ? COR.sobre : COR.agora; ctx.font = `${sel ? 700 : 500} 13px "Atkinson Hyperlegible Next",system-ui,sans-serif`; ctx.fillText(f0.palavras.map(p => p.texto).join(' '), Math.max(x, 0) + 7, y + Math.min(alt / 2, 13)); }
+      if (w > 30 && alt >= 16) { ctx.fillStyle = sel ? COR.sobre : COR.agora; ctx.font = `${sel ? 700 : 500} 13px "Atkinson Hyperlegible Next",system-ui,sans-serif`; const tx = Math.max(x, 0) + 7, cabe = Math.min(x + w, W) - tx - 5; ctx.fillText(encurtar(f0.palavras.map(p => p.texto).join(' '), cabe), tx, y + Math.min(alt / 2, 13)); }
       ctx.restore();
       if (comDuvida.has(f0.id)) { ctx.fillStyle = COR.revisao; ctx.beginPath(); ctx.arc(Math.min(x + w - 6, x + Math.max(4, w - 6)), y + 6, 3, 0, 7); ctx.fill(); }
       if ((sel || sobre === f0.id) && app.passo === 'corrigir' && w > 24) { ctx.fillStyle = sel ? COR.sobre : COR.agora; ctx.fillRect(x + 2.5, y + alt * 0.3, 2, alt * 0.4); ctx.fillRect(x + w - 4.5, y + alt * 0.3, 2, alt * 0.4); }
     }
     // intervalo a exportar
-    if (app.passo === 'exportar' && app.intervalo) {
+    if (app.passo === 'exportar' && !app.emCartaz && app.intervalo) {
       const [a, b] = app.intervalo(), xa = X(a), xb = X(b);
       ctx.fillStyle = 'rgba(12,11,10,.68)'; ctx.fillRect(0, 0, xa, H); ctx.fillRect(xb, 0, W - xb, H);
       ctx.fillStyle = COR.agora; for (const [x, s] of [[xa, 1], [xb, -1]]) { ctx.fillRect(x - 1, 0, 2, H); ctx.beginPath(); ctx.roundRect(s > 0 ? x : x - 10, H / 2 - 14, 10, 28, 3); ctx.fill(); }
@@ -68,7 +70,7 @@ export function iniciarLinha(app) {
   }
 
   function alvo(x, y) {
-    if (app.passo === 'exportar' && app.intervalo) { const [a, b] = app.intervalo(); if (Math.abs(X(b) - x) < 11) return { tipo: 'ate' }; if (Math.abs(X(a) - x) < 11) return { tipo: 'de' }; }
+    if (app.passo === 'exportar' && !app.emCartaz && app.intervalo) { const [a, b] = app.intervalo(); if (Math.abs(X(b) - x) < 11) return { tipo: 'ate' }; if (Math.abs(X(a) - x) < 11) return { tipo: 'de' }; }
     if (y < REGUA) return { tipo: 'tempo' };
     for (const f of [...app.dialogo.frases].reverse()) {
       const xa = X(f.inicio), xb = Math.max(xa + 3, X(f.fim)), yf = yVoz(f.voz);
