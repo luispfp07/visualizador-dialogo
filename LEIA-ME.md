@@ -108,6 +108,15 @@ Reforço da identidade "Prova tipográfica", escolhido pelo Luís entre três pr
 
 ## A fonte de cada voz (31 dez)
 - Em Ajustar, "Fonte": a automática (expressiva em Dito Serif, as outras em Dito) ou uma de dez, escolhida para a cena, para uma voz ou para uma frase. Vale no palco, na lista de frases, no Porquê e em todas as exportações. Fica em `ajustes` como `fonte`, e desfaz-se como os outros ajustes.
-- js/fontes.js tem a lista, a espessura da haste por peso (para nenhuma letra ficar num fio) e até onde a tinta chega. Cada fonte (0,6 a 1,5 MB) só se descarrega quando uma voz a usa; a lista mostra amostras de 2 KB.
-- As oito novas nasceram do desenho normal de fontes que não são variáveis. `sh ferramentas/fontes/todas.sh PASTA` volta a fazê-las: engrossar.py cria o fino e o grosso (desloca os lados do contorno sem mudar o número de pontos; onde os lados se cruzariam, cede o mais curto), preparar.py cria a largura e acerta a altura pela da Dito, build_dito.py junta ANGL, ROND, WOBL e slnt.
-- Limites: nenhuma tem os eixos de altura da Dito, por isso na tristeza e na surpresa a altura vem do tamanho. Cursiva, Contraste e BD não chegam ao muito fino. A BD só tem maiúsculas.
+- js/fontes.js tem a lista, a espessura da haste por peso (para nenhuma letra ficar num fio) e até onde a tinta chega. Cada fonte (0,5 a 1,1 MB) só se descarrega quando uma voz a usa; a lista mostra amostras de 2 KB.
+- As oito novas nasceram do desenho normal de fontes que não são variáveis. `sh ferramentas/fontes/todas.sh PASTA` volta a fazê-las (cerca de 6 minutos; precisa também de numpy e shapely): letra.py redesenha cada letra noutro peso, preparar.py junta os pesos, as larguras e as alturas, build_dito.py cria ANGL, ROND, WOBL e slnt, acabar.py faz os espaços entre pares de letras e o ficheiro leve. tabelas.py mede o que js/fontes.js guarda.
+- A BD só tem maiúsculas.
+
+## As fontes, redesenhadas por dentro (31 dez, noite)
+- **Peso**: cada traço é medido no contorno e levado à espessura pedida. As hastes ficam todas iguais, os fios não desaparecem, os olhos das letras não se fecham e as alturas não saem do sítio. No fim, cada letra leva uma nota (peças partidas, olhos fechados, bicos, espessura); se não passar, experimentam-se caminhos mais prudentes e fica o melhor.
+- **Largura e altura**: o que está na horizontal vem de um peso e o que está na vertical vem de outro, para as hastes ficarem certas depois de apertar ou alargar. Nunca se espalma uma letra.
+- **Alturas verdadeiras** (YTLC e YTUC, com os números da Dito): na tristeza e na surpresa, as oito mudam de altura pelo desenho. Só a Dito Serif continua com a escala (decisão do Luís, justificada na tese).
+- **Pares de letras**: cada letra do palco é um elemento à parte e o browser não lhes acertava os espaços (AV, To, r.). O motor lê agora o acerto na própria fonte (`parEm`), em todas as fontes.
+- **Algarismos** do palco alinhados pelas maiúsculas e com a sua largura natural, também nos vetores.
+- **Cursiva**: as letras ligam-se, por isso não se afastam nem rodam uma a uma.
+- Ficheiros mais leves: aligeirar.py tirou à Dito e à Dito Serif os pontos que se adivinham pelos vizinhos (desvio máximo de 3 milésimos da altura da letra).

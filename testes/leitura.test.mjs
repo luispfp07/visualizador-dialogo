@@ -14,7 +14,7 @@ test('os efeitos vêm do mais forte para o mais fraco, e só os que se notam', (
   assert.deepEqual(efeitos({ ...nada, wght: 300, ANGL: 30, wdth: 2 }), ['mais pesada', 'com cantos']);
 });
 test('a Dito Serif não diz efeitos de eixos que não tem', () => {
-  assert.deepEqual(efeitos({ ...nada, XOPQ: 60, YTLC: -80 }, true), []); assert.equal(efeitos({ ...nada, XOPQ: 60, YTLC: -80 }).length, 2);
+  assert.deepEqual(efeitos({ ...nada, XOPQ: 60, YTLC: -80 }, 'serif'), []); assert.deepEqual(efeitos({ ...nada, XOPQ: 60, YTLC: -80 }, 'mao'), ['mais baixa']); assert.equal(efeitos({ ...nada, XOPQ: 60, YTLC: -80 }).length, 2);
 });
 test('sem tom medido, di-lo em vez de adivinhar', () => { const t = descrever({ ...base, tom: null })[3]; assert.equal(t.medida, 'sem medida'); assert.equal(t.nivel, null); });
 test('legenda: uma linha se couber, senão duas equilibradas; nenhuma palavra se perde', () => {

@@ -5,7 +5,7 @@ import { crc32, zipBlob } from './zip.js';
 import { fotogramasPorImagem } from '../capacidades.js';
 import { FONTES, cssDasFontes } from '../fontes.js';
 
-const CSS_PALCO = '.block,.goo{position:absolute;inset:0}.line{position:absolute;display:flex;align-items:flex-end;white-space:nowrap;font-family:"Dito",sans-serif}.l{display:inline-block;line-height:1;height:1em}.gap{display:inline-block;width:.22em;height:1px}';
+const CSS_PALCO = '.block,.goo{position:absolute;inset:0}.line{position:absolute;display:flex;align-items:flex-end;white-space:nowrap;font-family:"Dito",sans-serif}.l{display:inline-block;font-variant-numeric:lining-nums proportional-nums;line-height:1;height:1em}.gap{display:inline-block;width:.22em;height:1px}';
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const EMBUTIDAS = new Map(); // chave → promessa da regra @font-face com o ficheiro lá dentro

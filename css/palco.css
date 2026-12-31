@@ -2,6 +2,6 @@
 .stage{position:relative;overflow:hidden}
 .block,.goo{position:absolute;inset:0}
 .line{position:absolute;display:flex;align-items:flex-end;white-space:nowrap;font-family:"Dito",sans-serif}
-.l{display:inline-block;line-height:1;height:1em;will-change:transform,opacity}
+.l{display:inline-block;font-variant-numeric:lining-nums proportional-nums;line-height:1;height:1em;will-change:transform,opacity}
 .gap{display:inline-block;width:.22em;height:1px}
 @media (prefers-reduced-motion:reduce){.l{will-change:auto}}

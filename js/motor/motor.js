@@ -314,16 +314,16 @@ function letterStyle(p, w, li, mode){
   // EMOÇÕES: cada uma é um conjunto de desvios dos eixos; a frase soma-os pesados pela mistura (ex.: 65% raiva + 35% medo)
   const MX = mixForma(p,w), A_ = k=>(MX[k]||0)*eE;
   let etrack = 0;
-  const serif = fonte!=='dito'; // só a Dito tem YTUC/YTLC/XOPQ/YOPQ: nas outras, traduzir
+  const serif = fonte!=='dito', semAlturas = fonte==='serif', ligada = !!FONTES[fonte].ligada; // só a Dito Serif não tem eixos de altura (YTUC/YTLC): nela, a altura traduz-se em escala
   let ROND0 = 0, WOBL0 = 0, slnt0 = 0;
   // 28 dez: receitas mais fortes, cada emoção com um sinal só dela: raiva = cantos, alegria = redonda e dançante, tristeza = baixa e leve,
   // medo = fina e inclinada, surpresa = larga e aberta, nojo = estreita, de cantos cortados e letras afastadas
   let WOBLa = 0, rot = 0;
   { const a=A_('alegria');  YTUC += 62*a; YTLC += 90*a; wdth += 32*a; wght += 90*a; etrack += .03*a; rot = (li%2?1:-1)*(/\p{Lu}{2,}/u.test(w.text)?0.6:1)*(3+2.5*rnd(li*2.7+[...w.text].length))*Math.min(a,1.2); ROND0 += 110*a; WOBLa = 50*a; }
-  { const a=A_('tristeza'); YTUC -= 184*a; YTLC -= 98*a; wght -= 230*a; wdth -= 12*a; ROND0 += 60*a; if(serif) scaleY -= 0.26*Math.min(a,1.2); } // baixa, leve e macia (no Serif, sem eixos de altura, baixa pela escala)
+  { const a=A_('tristeza'); YTUC -= 184*a; YTLC -= 98*a; wght -= 230*a; wdth -= 12*a; ROND0 += 60*a; if(semAlturas) scaleY -= 0.26*Math.min(a,1.2); } // baixa, leve e macia (no Serif, sem eixos de altura, baixa pela escala)
   { const a=A_('raiva');    ANGL += 125*a; GRAD += 150*a; XOPQ += 79*a; wght += 210*a; wdth += 8*a; etrack -= .02*a; } // angulosa, hastes grossas, apertada
   { const a=A_('medo');     YOPQ -= 47*a; wght -= 190*a; wdth -= 25*a; slnt0 -= 9*a; WOBL0 += 20*a; etrack += (.012 + (rnd(li*7.3+[...w.text].length)-.5)*.04)*a; } // traços finos, estreita e inclinada, espaçamento irregular
-  { const a=A_('surpresa'); wdth += 85*a; YTUC += 60*a; YTLC += 60*a; wght -= 130*a; XOPQ -= 35*a; if(serif) scaleY += 0.2*Math.min(a,1.2); etrack += .04*a; }        // estala aberta: larga e alta
+  { const a=A_('surpresa'); wdth += 85*a; YTUC += 60*a; YTLC += 60*a; wght -= 130*a; XOPQ -= 35*a; if(semAlturas) scaleY += 0.2*Math.min(a,1.2); etrack += .04*a; }        // estala aberta: larga e alta
   { const a=A_('nojo');     wdth -= 62*a; YTLC -= 60*a; wght += 90*a; ANGL += 90*a; etrack += .07*a; } // contraída, cantos cortados, letras afastadas
   ANGL = Math.min(100,ANGL);
   if(mode.profile){
@@ -336,6 +336,8 @@ function letterStyle(p, w, li, mode){
   slnt = Math.max(-13, slnt+slnt0);
   if(li===w.hold){ wdth = lerp(wdth,151,Math.min(1,e*1.3)); }
   if(poster){ track = clamp(track*0.4 - 0.015*e + etrack, -0.03, 0.08); } // v38: a força já não mexe na largura (largura = ritmo)
+  if(FONTES[fonte].derivada) track = Math.max(track, fonte==='mao' ? .035 : .008); // nestas, as letras pretas já vêm juntas: mais apertadas do que isto, tocavam-se
+  if(ligada){ track = 0; rot = 0; } // manuscrita ligada: letras afastadas ou rodadas uma a uma desfaziam as ligações
   YTLC = clamp(YTLC,416,570);
   wght = clamp(wght, poster?140:300, lerp(topo+20,1000,preto)); // piso de legibilidade; o preto cheio é só da raiva
   YOPQ = Math.max(YOPQ,50); XOPQ = clamp(XOPQ,40,175); wdth = clamp(wdth,25,151); YTUC = clamp(YTUC,528,760);
@@ -347,11 +349,11 @@ function letterStyle(p, w, li, mode){
   const vt = w.src && w.src.medidas ? +w.src.medidas.variacao_tom_st : NaN, dur = w.end-w.start;
   if(isFinite(vt) && dur>=0.45){ const vib = clamp((vt-4)/6,0,1)*clamp((dur-0.45)/0.5,0,1)*eM; WOBL = Math.max(WOBL, vib*(wght>=500?35:20)); }
   const ax={wght,wdth,YTUC,YTLC,GRAD,XOPQ,YOPQ,slnt,ANGL,ROND,WOBL,serif,fonte};
-  return {ax, fvs:fvsOf(ax), scaleY:clamp(scaleY,.6,1.45), track, cap:serif?0.7:YTUC/1000, serif, rot};
+  return {ax, fvs:fvsOf(ax), scaleY:clamp(scaleY,.6,1.45), track, cap:semAlturas?0.7:YTUC/1000, serif, semAlturas, ligada, rot};
 }
 function fvsOf(a){
   if(a.fonte && FONTES[a.fonte].derivada) // sem GRAD: o soco e a raiva engrossam pelo peso. O browser corta no limite de cada fonte
-    return `"wght" ${clamp(a.wght+a.GRAD*0.8,100,900).toFixed(0)},"wdth" ${clamp(a.wdth,62,150).toFixed(1)},"slnt" ${clamp(a.slnt,-15,0).toFixed(1)},"ANGL" ${a.ANGL.toFixed(0)},"ROND" ${(a.ROND??0).toFixed(0)},"WOBL" ${(a.WOBL??0).toFixed(0)}`;
+    return `"wght" ${clamp(a.wght+a.GRAD*0.8,100,900).toFixed(0)},"wdth" ${clamp(a.wdth,62,150).toFixed(1)},"YTUC" ${(a.YTUC??712).toFixed(0)},"YTLC" ${(a.YTLC??514).toFixed(0)},"slnt" ${clamp(a.slnt,-15,0).toFixed(1)},"ANGL" ${a.ANGL.toFixed(0)},"ROND" ${(a.ROND??0).toFixed(0)},"WOBL" ${(a.WOBL??0).toFixed(0)}`;
   if(a.serif){ // Dito Serif: wdth 50–150, wght 100–900, GRAD −50..100 (os outros eixos não existem)
     return `"wght" ${clamp(a.wght,100,900).toFixed(0)},"wdth" ${clamp(a.wdth,50,150).toFixed(1)},"GRAD" ${clamp(a.GRAD,-50,100).toFixed(0)},"slnt" ${clamp(a.slnt,-15,0).toFixed(1)},"opsz" ${(a.opsz??144).toFixed(0)},"ANGL" ${a.ANGL.toFixed(0)},"ROND" ${(a.ROND??0).toFixed(0)},"WOBL" ${(a.WOBL??0).toFixed(0)}`;
   }
@@ -383,7 +385,8 @@ function legib(ax, fs, SW){
 // tinta real de cada letra acima/abaixo da linha de base (em), para as linhas não se tocarem
 function inkEm(ch, ax){
   const T=ax.fonte&&FONTES[ax.fonte].tinta;
-  if(T) return [/[ÀÁÂÃÄÈÉÊÌÍÎÒÓÔÕÚÙÛÑ]/.test(ch)?T.MA : /[A-Z0-9?!%&@#ÇßÆŒ]/.test(ch)?T.M : /[àáâãäèéêìíîòóôõúùûñ]/.test(ch)?T.ma : /[bdfhklt'"’“”(){}\[\]\/|]/.test(ch)?T.asc : /[ij]/.test(ch)?T.ij : /[.,…_]/.test(ch)?0.15 : /[-–—~+=*]/.test(ch)?0.45 : T.x,
+  const dM=((ax.YTUC??712)-712)/1000, dx=((ax.YTLC??514)-514)/1000; // a tinta sobe e desce com os eixos de altura
+  if(T) return [/[ÀÁÂÃÄÈÉÊÌÍÎÒÓÔÕÚÙÛÑ]/.test(ch)?T.MA+dM : /[A-ZÇÆŒ]/.test(ch)?T.M+dM : /[0-9?!%&@#ß]/.test(ch)?T.M : /[àáâãäèéêìíîòóôõúùûñ]/.test(ch)?T.ma+dx : /[bdfhklt'"’“”(){}\[\]\/|]/.test(ch)?T.asc : /[ij]/.test(ch)?T.ij+dx : /[.,…_]/.test(ch)?0.15 : /[-–—~+=*]/.test(ch)?0.45 : T.x+dx,
     /[gjpqyçQÇ,;(){}\[\]]/.test(ch)?T.desc:0];
   let up, dn=0; if(ax.serif) ax={...ax, YTUC:710, YTLC:560};
   if(/[ÀÁÂÃÄÈÉÊÌÍÎÒÓÔÕÚÙÛÑ]/.test(ch)) up=ax.YTUC/1000+0.23;
@@ -489,6 +492,22 @@ function breakLines(words){
   if(lines.length>1){ const L=lines[lines.length-1]; if(L.words.length===1 && n(L.words[0])<=4){ lines[lines.length-2].words.push(...L.words); lines.pop(); } }
   return lines;
 }
+
+// ---------- Pares ----------
+// cada letra é um elemento à parte (tem os seus eixos), por isso o browser não junta os pares (AV, To, r.): lê-se da fonte o acerto de cada par e soma-se ao espaço
+const PARES=new Map(); let medidor=null;
+function parEm(a,b,ax){
+  const ref={...ax, wght:Math.round(ax.wght/100)*100, wdth:Math.round(ax.wdth/12.5)*12.5, YTUC:712, YTLC:514, GRAD:0, XOPQ:96, YOPQ:79, slnt:0, opsz:Math.round((ax.opsz??144)/24)*24, ANGL:0, ROND:0, WOBL:0}, fvs=fvsOf(ref), k=ax.fonte+a+b+fvs;
+  if(PARES.has(k)) return PARES.get(k);
+  if(!medidor){ medidor=document.createElement('div'); medidor.style.cssText='position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;contain:layout style;white-space:pre;font-size:200px;line-height:1;font-variant-ligatures:none'; medidor.innerHTML='<span></span><span style="font-kerning:none"></span>'; medidor.setAttribute('aria-hidden','true'); medidor.firstChild.style.fontKerning='normal'; }
+  if(!medidor.isConnected) document.body.appendChild(medidor);
+  medidor.style.fontFamily=FONTES[ax.fonte||'dito'].familia; medidor.style.fontVariationSettings=fvs; const [x,y]=medidor.children; x.textContent=y.textContent=a+b;
+  const v=clamp((x.getBoundingClientRect().width-y.getBoundingClientRect().width)/200,-0.16,0.06); PARES.set(k,v); return v;
+}
+/** [letra, acerto em em] para cada letra seguida de outra na mesma palavra; no meio de dois desenhos diferentes, o acerto é o médio. O hífen não se encosta: perdia-se na letra */
+function paresDe(ls){
+  const r=[]; for(let i=0;i+1<ls.length;i++){ const a=ls[i], b=ls[i+1]; if(a.ax.fonte!==b.ax.fonte) continue; const t=[a.el.textContent,b.el.textContent]; if([...t[0]].length!==1||[...t[1]].length!==1) continue; let k=parEm(t[0],t[1],{...a.ax, wght:(a.ax.wght+b.ax.wght)/2, wdth:(a.ax.wdth+b.ax.wdth)/2}); if(/[-–—]/.test(t[0]+t[1])) k=Math.max(k,/\p{Lu}/u.test(t[0]+t[1])?-.03:0)+(FONTES[a.ax.fonte].ligada?.05:0); if(Math.abs(k)>.001) r.push([a,k]); }
+  return r; }
 
 // baseline do Roboto Flex numa caixa de line-height 1
 const BASES = {};
@@ -611,12 +630,13 @@ function layoutSpeech(st, p, rs=1){
       const s=letterStyle(p,w,li,mode);
       if(calm){ s.ax={...s.ax, wght:lerp(360,240,Ep(p)), wdth:clamp(s.ax.wdth+45*Ep(p),25,151), GRAD:0, ANGL:0, ROND:Math.max(s.ax.ROND,40*Ep(p))}; s.track=0.06*Ep(p); s.scaleY=1; }
       // Lupton: não deformar a letra. Nada de escala vertical nas falas; a altura vem dos eixos desenhados (YTUC/YTLC)
-      { const st0=s.scaleY; s.scaleY=s.serif?Math.min(1.2,st0):1; if(st0>1) s.ax={...s.ax, YTUC:clamp(s.ax.YTUC+(st0-1)*160,528,760), YTLC:clamp(s.ax.YTLC+(st0-1)*120,416,570)};
-        else if(st0<1) s.ax={...s.ax, YTUC:clamp(s.ax.YTUC-(1-st0)*300,528,760), YTLC:clamp(s.ax.YTLC-(1-st0)*200,416,570)}; s.cap=s.serif?s.cap:s.ax.YTUC/1000; }
+      { const st0=s.scaleY; s.scaleY=s.semAlturas?Math.min(1.2,st0):1; if(st0>1) s.ax={...s.ax, YTUC:clamp(s.ax.YTUC+(st0-1)*160,528,760), YTLC:clamp(s.ax.YTLC+(st0-1)*120,416,570)};
+        else if(st0<1) s.ax={...s.ax, YTUC:clamp(s.ax.YTUC-(1-st0)*300,528,760), YTLC:clamp(s.ax.YTLC-(1-st0)*200,416,570)}; s.cap=s.semAlturas?s.cap:s.ax.YTUC/1000; }
       // Lupton: não espaçar minúsculas (desfaz a forma da palavra); só as maiúsculas podem abrir
       if(!/\p{Lu}{2,}/u.test(w.text)) s.track=Math.min(s.track,0.02);
-      if(momF(w)){ s.ax={...s.ax, wght:clamp(Math.max(s.ax.wght,720)+200*Ep(p),140,1000), YTUC:760, YTLC:570}; s.cap=s.serif?s.cap:0.76; } // forte: maior, black, alta (sem esticar)
+      if(momF(w)){ s.ax={...s.ax, wght:clamp(Math.max(s.ax.wght,720)+200*Ep(p),140,1000), YTUC:760, YTLC:570}; s.cap=s.semAlturas?s.cap:0.76; } // forte: maior, black, alta (sem esticar)
       if(momC(w)){ s.ax={...s.ax, wght:lerp(330,180,Ep(p)), wdth:clamp(s.ax.wdth+70*Ep(p),25,151), GRAD:0, ANGL:0, ROND:Math.max(s.ax.ROND,40*Ep(p))}; s.track=Math.min(s.track,0.02); } // calmo: leve e larga (a largura vem do eixo, não do espaçamento)
+      if(s.ligada) s.track=0;
       if(SUS>0) s.ax={...s.ax, wght:lerp(s.ax.wght,Math.min(s.ax.wght,170),SUS), GRAD:s.ax.GRAD-(s.serif?50:150)*SUS};
       s.ax=legib(s.ax, fs, U); s.fvs=fvsOf(s.ax);
       const sp=document.createElement('span'); sp.className='l'; sp.textContent=ch;
@@ -632,7 +652,8 @@ function layoutSpeech(st, p, rs=1){
       cur.ls.push({el:sp, li, w, start:w.start+li*stgW(w,stagger), scaleY:s.scaleY, ax:s.ax, ax0:s.ax, track:s.track, lsp:0, col:cp, fs, cap:s.cap});
     });
     // o espaço entre palavras tem de ser claramente maior do que o espaço entre letras (senão "Eusaísóum")
-    if(g){ const tr=Math.max(0,...cur.ls.slice(n0).map(o=>o.track)); g.style.width=`${(0.22+1.6*tr).toFixed(3)}em`; }
+    if(g){ const tr=Math.max(0,...cur.ls.slice(n0).map(o=>o.track)); g.style.width=`${((cur.ls.at(-1).ax.fonte&&FONTES[cur.ls.at(-1).ax.fonte].ligada?0.3:0.22)+1.6*tr).toFixed(3)}em`; } // na manuscrita, a palavra acaba num traço que avança
+    paresDe(cur.ls.slice(n0)).forEach(([o,k])=>{ o.track+=k; o.el.style.marginRight=o.track.toFixed(4)+'em'; });
     // não cabe na largura: a palavra passa para a linha seguinte
     cur.words++;
     if(cur.words>1 && cur.div.getBoundingClientRect().width > Wmax){
@@ -697,7 +718,7 @@ function layoutSpeech(st, p, rs=1){
       if(w<T*0.995){ setFs(L, Math.min(1.25, T/w)); w=L.div.getBoundingClientRect().width; }
       // 3) o resto em espaço entre letras
       // se ainda falta muito (palavra curta de ligação, ex.: "da"), fica pequena e alinhada, em vez de espaçada
-      if(w<T*0.995 && w>=T*0.8 && L.ls.length>1){ const x=Math.min((T-w)/(L.ls.length-1), 0.06*Math.max(...L.ls.map(o=>o.fs))); L.ls.slice(0,-1).forEach(o=>{ o.lsp=x; o.el.style.marginRight=`calc(${o.track}em + ${x}px)`; }); }
+      if(w<T*0.995 && w>=T*0.8 && L.ls.length>1 && !L.ls.some(o=>FONTES[o.ax.fonte].ligada)){ const x=Math.min((T-w)/(L.ls.length-1), 0.06*Math.max(...L.ls.map(o=>o.fs))); L.ls.slice(0,-1).forEach(o=>{ o.lsp=x; o.el.style.marginRight=`calc(${o.track}em + ${x}px)`; }); }
     });
     [tw,th]=measure();
     const k3=Math.min(1,Hmax/th);
@@ -742,15 +763,16 @@ function layoutFill(st, p){
         const sp=document.createElement('span'); sp.className='l'; sp.textContent=ch;
         const B_ = baseDaFonte(s.ax.fonte)||BASE; if(s.serif) sp.style.fontFamily=FONTES[s.ax.fonte].familia+',serif';
         sp.style.fontVariationSettings=s.fvs;
-        sp.style.marginRight = Math.max(0.005,s.track)+'em'; // esticada na vertical, letra encostada colava à vizinha
+        sp.style.marginRight = (s.ligada?0:Math.max(0.005,s.track))+'em'; // esticada na vertical, letra encostada colava à vizinha
         sp.style.marginBottom = -(1-B_)+'em';
         sp.style.transformOrigin = `50% ${B_*100}%`;
         sp.style.opacity=0;
         const cp=corDe(p,w,color); if(cp!==color) sp.style.color=cp;
         div.appendChild(sp);
         maxS=Math.max(maxS,s.scaleY); maxCap=Math.max(maxCap,s.cap);
-        ls.push({el:sp, i:st.letters.length+ls.length, li, w, start:w.start+li*stgW(w,stagger), scaleY:s.scaleY, ax:s.ax, col:cp});
+        ls.push({el:sp, i:st.letters.length+ls.length, li, w, start:w.start+li*stgW(w,stagger), scaleY:s.scaleY, ax:s.ax, col:cp, track:s.ligada?0:Math.max(0.005,s.track)});
       });
+      paresDe(ls.slice(-chars.length)).forEach(([o,k])=>{ o.el.style.marginRight=(o.track+k).toFixed(4)+'em'; });
     });
     block.appendChild(div);
     const nat=div.getBoundingClientRect().width;
