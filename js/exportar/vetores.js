@@ -1,6 +1,7 @@
 // As frases da cena em vetores: um .svg por frase, com a frase inteira, parada, no sítio onde aparece no vídeo.
 import { criarMotor } from '../motor/motor.js';
 import { resolver } from '../ajustes.js';
+import { fontesDaCena } from '../fontes.js';
 import { abrirContornos, lerLetras, mover, svg } from './contornos.js';
 import { zipBlob } from './zip.js';
 
@@ -9,7 +10,7 @@ export const nomeDaFrase = (i, total, voz, texto) => [String(i + 1).padStart(Mat
 
 /** op: {urls, SW, SH (px do palco), OW, OH (px do ficheiro), t0, t1, tintaDe?, leiaMe(n), cancelado?, aoProgresso?}. Devolve {ficheiro: .zip, n}, ou null se foi cancelado. */
 export async function exportarVetores(d, { urls, SW, SH, OW, OH, t0 = 0, t1 = Infinity, tintaDe, leiaMe, cancelado = () => false, aoProgresso = () => {} }) {
-  const ct = await abrirContornos(urls), el = document.createElement('div');
+  const ct = await abrirContornos(urls, fontesDaCena(d)), el = document.createElement('div');
   el.setAttribute('aria-hidden', 'true'); el.style.cssText = `position:fixed;left:-9999px;top:0;width:${SW}px;height:${SH}px;visibility:hidden`; document.body.append(el);
   try {
     const m = criarMotor(el, { tintaDe }), enc = new TextEncoder(), fs = [];

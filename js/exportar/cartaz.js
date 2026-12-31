@@ -2,6 +2,7 @@
 // Todas têm a mesma escala, por isso um grito continua maior do que um sussurro; quanto maior o silêncio, maior o espaço.
 import { criarMotor } from '../motor/motor.js';
 import { resolver } from '../ajustes.js';
+import { cssDasFontes, fontesDaCena } from '../fontes.js';
 import { abrirContornos, emPdf, lerLetras, mover, svg } from './contornos.js';
 
 export const A3 = { W: 3508, H: 4961 }; // 297 × 420 mm a 300 pontos por polegada
@@ -73,7 +74,7 @@ export async function desenharCartaz(d, op) {
   for (const { it, x, y, w, h } of falas) {
     if (cancelado()) return null;
     cv.falas.push({ id: it.id, inicio: it.inicio, x, y, w, h });
-    const g = 14, pw = Math.ceil((it.w + 2 * g) * k), ph = Math.ceil((it.h + 2 * g) * k), css = fontes.dito + (it.html.includes('Dito Serif') ? fontes.serif : '') + CSS_PALCO;
+    const g = 14, pw = Math.ceil((it.w + 2 * g) * k), ph = Math.ceil((it.h + 2 * g) * k), css = cssDasFontes(fontes, it.html) + CSS_PALCO;
     // a escala vai em CSS e não no viewBox, que o Safari ignora dentro do foreignObject
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${ph}"><style>${css.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</style><foreignObject width="${pw}" height="${ph}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${SW}px;height:${SH}px;transform-origin:0 0;transform:scale(${k}) translate(${g - it.x0}px,${g - it.y0}px)">${it.html}</div></foreignObject></svg>`;
     const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode(); ctx.drawImage(img, x - g * k, y - g * k);
@@ -83,7 +84,7 @@ export async function desenharCartaz(d, op) {
 }
 /** O mesmo cartaz em contornos. op: {urls, fundo, titulo, cancelado?, aoProgresso?}. Devolve o desenho para `svg` ou `emPdf`. */
 export async function cartazEmContornos(d, op) {
-  const { urls, titulo = '', cancelado = () => false, aoProgresso = () => {} } = op, ct = await abrirContornos(urls), { W, H, F, k, textos, riscos, falas } = compor(d, op), grupos = [];
+  const { urls, titulo = '', cancelado = () => false, aoProgresso = () => {} } = op, ct = await abrirContornos(urls, fontesDaCena(d)), { W, H, F, k, textos, riscos, falas } = compor(d, op), grupos = [];
   const risco = mistura(F.nota, F.fundo || '#ffffff', RISCO); // cor cheia: nem todos os programas leem transparências
   grupos.push({ nome: 'riscos', formas: riscos.map(([x, y, w, h]) => ({ cor: risco, d: [['M', x, y], ['L', x + w, y], ['L', x + w, y + h], ['L', x, y + h], ['Z']] })) });
   grupos.push({ nome: 'textos', formas: textos.filter(t => t[0]).map(([txt, x, y, tam, peso, cor, al, max]) => ({ cor, d: ct.texto(txt, x, y, tam, peso, al, max) })) });

@@ -2,6 +2,7 @@
 // Um segundo motor, escondido, compõe uma frase de cada vez (como o cartaz). O que se vê primeiro faz-se logo; o resto, nas folgas.
 import { criarMotor } from './motor/motor.js';
 import { resolver } from './ajustes.js';
+import { FONTES } from './fontes.js';
 
 /** Letras seguidas com os mesmos eixos → um só troço, para a palavra não ficar partida em letras soltas. */
 export function trocos(texto, fvs) {
@@ -14,7 +15,7 @@ export const corpo = forca => +(0.84 + 0.36 * Math.max(0, Math.min(1, forca))).t
 
 /** Põe a forma numa palavra da lista, ou tira-a (forma nula). O texto da palavra não muda. */
 export function vestir(span, texto, forma) {
-  span.classList.toggle('com-forma', !!forma); span.classList.toggle('serif', !!forma && forma.serif);
+  span.classList.toggle('com-forma', !!forma); span.style.fontFamily = forma && forma.fonte !== 'dito' ? FONTES[forma.fonte].familia : '';
   if (!forma) { span.style.fontSize = span.style.fontVariationSettings = ''; span.textContent = texto; return; }
   const ts = trocos(texto, forma.fvs); span.style.fontSize = corpo(forma.forca) + 'em'; span.style.fontVariationSettings = ts.length ? ts[0].fvs : '';
   span.replaceChildren(...ts.map((t, i) => { if (!i) return t.txt; const s = document.createElement('span'); s.textContent = t.txt; s.style.fontVariationSettings = t.fvs; return s; }));
@@ -22,7 +23,7 @@ export function vestir(span, texto, forma) {
 
 /** aoMudar(ids): as frases cuja forma mudou. */
 export function criarFormas(aoMudar) {
-  let m = null, el = null, vez = 0, prontas = new Map(); // id da frase → [{serif, forca, fvs} por palavra]
+  let m = null, el = null, vez = 0, prontas = new Map(); // id da frase → [{fonte, forca, fvs} por palavra]
   function compor(d) {
     if (!m) {
       el = document.createElement('div'); el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;left:-9999px;top:0;width:432px;height:540px;visibility:hidden;contain:strict'; document.body.append(el);
@@ -48,7 +49,7 @@ export function criarFormas(aoMudar) {
           const porPal = new Map(); for (const o of m.palco.letters) { if (!porPal.has(o.w)) porPal.set(o.w, []); porPal.get(o.w).push(o); }
           for (const w of m.frases[i].words) {
             const o = onde.get(w.src), ls = porPal.get(w); if (!o) continue; const [id, n] = o;
-            novas.get(id)[n] = ls && ls.length ? { serif: !!ls[0].ax.serif, forca: w.int, fvs: ls.map(x => x.el.style.fontVariationSettings) } : null;
+            novas.get(id)[n] = ls && ls.length ? { fonte: ls[0].ax.fonte, forca: w.int, fvs: ls.map(x => x.el.style.fontVariationSettings) } : null;
             falta.set(id, falta.get(id) - 1);
             if (!falta.get(id)) { const a = novas.get(id); if (JSON.stringify(a) !== JSON.stringify(prontas.get(id))) { prontas.set(id, a); mudou.push(id); } }
           }

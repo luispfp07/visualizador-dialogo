@@ -1,6 +1,6 @@
 // A app inteira no Chrome deste computador, sem instalar nada.
 //   node testes/browser/app.mjs            corre todas as partes, em paralelo
-//   node testes/browser/app.mjs exportar   corre só uma (interface, estreito, exportar, comparar, cartaz, vetores)
+//   node testes/browser/app.mjs exportar   corre só uma (interface, estreito, exportar, comparar, cartaz, fontes, vetores)
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { abrirApp, dormir } from './chrome.mjs';
@@ -151,6 +151,39 @@ const PARTES = {
     const g = await p.ev(async () => { const { desenharCartaz } = await import('/js/exportar/cartaz.js'), { fontesEmbutidas } = await import('/js/exportar/fotogramas.js'); const d = structuredClone(window.__app.dialogo), b = d.frases; d.frases = Array.from({ length: 8 }, (_, k) => structuredClone(b).map(f => { f.id += '_' + k; f.inicio += 24 * k; f.fim += 24 * k; f.palavras.forEach(w => { w.inicio += 24 * k; w.fim += 24 * k; }); return f; })).flat(); d.origem.duracao = 192;
       const t = performance.now(), c = await desenharCartaz(d, { fontes: await fontesEmbutidas(window.__app.fontes), largura: 1400, titulo: 'Cena comprida', fundo: 'escuro' }); return { ms: Math.round(performance.now() - t), img: c.toDataURL('image/png') }; });
     ver('uma cena com 64 falas cabe na folha', g.img.length > 1e5, g.ms + ' ms'); if (process.env.FOTOS) (await import('node:fs')).writeFileSync(process.env.FOTOS + '/comprida.png', Buffer.from(g.img.split(',')[1], 'base64'));
+    ver('sem erros na página', !p.erros.length, p.erros.join(' | ')); await p.fechar();
+  },
+  async fontes() {
+    const p = await abrirApp(); await exemplo(p); await passo(p, 'ajustar');
+    const usadas = () => p.ev(() => { const a = window.__app; return Object.fromEntries(['A', 'B'].map(v => { const i = a.motor.frases.findIndex(f => f.v === v); a.tocar(false); a.irPara(a.motor.frases[i].end, true); return [v, [...new Set(a.motor.palco.letters.map(o => o.ax.fonte))].join()]; })); });
+    const antes = await usadas();
+    ver('a lista tem a automática e dez fontes', await p.ev(() => document.querySelectorAll('.fonte').length) === 11);
+    ver('as derivadas ainda não se descarregaram', await p.ev(() => !performance.getEntriesByType('resource').some(r => /fontes\/Dito(Maquina|Mao)\.woff2/.test(r.name))));
+    // a voz A à mão, a B à máquina; a emoção e a força continuam a mexer nos eixos
+    const escolher = (voz, k) => p.ev(async (voz, k) => { const a = window.__app; a.sel = a.dialogo.frases.find(f => f.voz === voz).id; a.avisar('sel', a.sel); document.querySelector('[data-ambito=voz]').click(); document.getElementById('fonte-' + k).click(); }, voz, k);
+    await escolher('A', 'mao'); await escolher('B', 'maquina');
+    await p.ate(() => ['Dito Mão', 'Dito Máquina'].every(f => [...document.fonts].some(x => x.family.replace(/"/g, '') === f && x.status === 'loaded'))); await dormir(300);
+    const depois = await usadas(); ver('cada voz fica com a sua', depois.A === 'mao' && depois.B === 'maquina', JSON.stringify([antes, depois]));
+    const eixos = await p.ev(() => { const s = new Set(); const a = window.__app; a.motor.frases.forEach((f, i) => { a.motor.reiniciar(); a.motor.render(f.end); a.motor.palco.letters.forEach(o => s.add(o.el.style.fontVariationSettings)); }); return { n: s.size, mau: [...s].filter(x => /NaN|undefined|YTUC/.test(x)) }; });
+    ver('a voz continua a mexer nos eixos', eixos.n > 20 && !eixos.mau.length, JSON.stringify(eixos));
+    const fora = await p.ev(() => { const a = window.__app, r = []; a.motor.frases.forEach((f, i) => { const b = a.motor.parada(i), s = a.motor.palco.el; if (b.x0 < -1 || b.y0 < -1 || b.x1 > s.clientWidth + 1 || b.y1 > s.clientHeight + 1) r.push([i, b.x0, b.y0, b.x1, b.y1]); }); a.irPara(a.t, true); return r; });
+    ver('nenhuma frase sai do palco', !fora.length, JSON.stringify(fora));
+    if (process.env.FOTOS) for (const v of ['A', 'B']) { await p.ev(v => { const a = window.__app; a.tocar(false); a.repetir = null; const f = a.dialogo.frases.filter(x => x.voz === v)[1]; a.sel = f.id; a.avisar('sel', f.id); a.tocar(false); a.irPara(f.fim, true); }, v); await dormir(200); await p.foto(`${process.env.FOTOS}/fontes-${v}.png`); }
+    await passo(p, 'corrigir'); await dormir(600); ver('a transcrição escreve-se com a fonte da voz', await p.ev(() => /Dito M(ão|áquina)/.test([...document.querySelectorAll('.pal')].map(x => x.style.fontFamily).join())));
+    if (process.env.FOTOS) await p.foto(process.env.FOTOS + '/fontes-texto.png');
+    ver('desfazer volta atrás', await p.ev(() => { document.getElementById('desfazer').click(); document.getElementById('desfazer').click(); return !JSON.stringify(window.__app.dialogo.ajustes || {}).includes('fonte'); }));
+    await p.ev(() => { document.getElementById('refazer').click(); document.getElementById('refazer').click(); });
+    await passo(p, 'exportar');
+    const c = await p.ev(async () => {
+      const { desenharCartaz, cartazEmContornos } = await import('/js/exportar/cartaz.js'), { svg } = await import('/js/exportar/contornos.js'), { fontesEmbutidas } = await import('/js/exportar/fotogramas.js'), { fontesDaCena } = await import('/js/fontes.js');
+      const a = window.__app, d = a.dialogo, op = { fontes: await fontesEmbutidas(a.fontes, fontesDaCena(d)), urls: a.fontes, largura: 1754, titulo: 'x', fundo: 'transparente' }, cv = await desenharCartaz(d, op), txt = svg(await cartazEmContornos(d, op));
+      const img = new Image(); img.src = URL.createObjectURL(new Blob([txt], { type: 'image/svg+xml' })); await img.decode(); const k = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }), x = k.getContext('2d'); x.drawImage(img, 0, 0);
+      const falas = cv.falas.map(f => { const q = [f.x - 9, f.y - 9, f.w + 18, f.h + 18].map(Math.round), u = cv.getContext('2d').getImageData(...q).data, v = x.getImageData(...q).data; let n = 0, t = 0; const L = q[2] * 4, perto = (z, i) => { for (let j = -3; j <= 3; j++) if (z[i + j * L + 3] > 100) return true; return false; };
+        for (let i = 0; i < u.length; i += 4) { if (u[i + 3] > 200) { t++; if (!perto(v, i)) n++; } else if (v[i + 3] > 200 && !perto(u, i)) n++; } return +(n / t).toFixed(4); });
+      return { falas, a: cv.toDataURL() };
+    });
+    ver('o cartaz em imagem e em contornos são iguais com as fontes escolhidas', c.falas.every(x => x < 0.012), c.falas.join(' '));
+    if (process.env.FOTOS) (await import('node:fs')).writeFileSync(process.env.FOTOS + '/fontes-cartaz.png', Buffer.from(c.a.split(',')[1], 'base64'));
     ver('sem erros na página', !p.erros.length, p.erros.join(' | ')); await p.fechar();
   },
   async vetores() {

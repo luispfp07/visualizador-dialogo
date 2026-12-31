@@ -1,3 +1,20 @@
 @font-face{font-family:"Atkinson Hyperlegible Next";src:url(../fontes/atkinson.woff2) format("woff2");font-weight:200 800;font-display:swap}
 @font-face{font-family:"Dito";src:url(../fontes/Dito-sub.woff2) format("woff2");font-display:block}
 @font-face{font-family:"Dito Serif";src:url(../fontes/DitoSerif-sub.woff2) format("woff2");font-display:block}
+/* as derivadas só se descarregam quando uma voz as usa; as amostras têm só as letras do nome, para a lista de escolha */
+@font-face{font-family:"Dito Cursiva";src:url(../fontes/DitoCursiva.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Amostra Cursiva";src:url(../fontes/amostra-Cursiva.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Dito Mão";src:url(../fontes/DitoMao.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Amostra Mão";src:url(../fontes/amostra-Mao.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Dito Máquina";src:url(../fontes/DitoMaquina.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Amostra Máquina";src:url(../fontes/amostra-Maquina.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Dito Contraste";src:url(../fontes/DitoContraste.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Amostra Contraste";src:url(../fontes/amostra-Contraste.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Dito Gótica";src:url(../fontes/DitoGotica.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Amostra Gótica";src:url(../fontes/amostra-Gotica.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Dito Déco";src:url(../fontes/DitoDeco.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Amostra Déco";src:url(../fontes/amostra-Deco.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Dito BD";src:url(../fontes/DitoBD.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Amostra BD";src:url(../fontes/amostra-BD.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Dito Digital";src:url(../fontes/DitoDigital.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Amostra Digital";src:url(../fontes/amostra-Digital.woff2) format("woff2");font-display:swap}

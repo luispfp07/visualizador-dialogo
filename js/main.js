@@ -1,6 +1,7 @@
 // Visualizador de Diálogo · estado da app e ligação entre os passos.
 import { criarMotor } from './motor/motor.js';
 import { resolver } from './ajustes.js';
+import { FICHEIROS, fontesDaCena, pedirFontes } from './fontes.js';
 import { lerDialogo, duracao, normalizar } from './dados.js';
 import { criarHistorico, guardarLocal } from './historico.js';
 import { CAPACIDADES } from './capacidades.js';
@@ -24,7 +25,7 @@ const app = {
   dialogo: null, nomeJson: null, chave: null, hist: null,
   video: { nome: null, wh: null },
   passo: 'carregar', sel: null, ambito: 'cena',
-  t: 0, aTocar: false, fontes: { dito: 'fontes/Dito-sub.woff2', serif: 'fontes/DitoSerif-sub.woff2', interface: 'fontes/atkinson.woff2' },
+  t: 0, aTocar: false, fontes: { ...FICHEIROS, interface: 'fontes/atkinson.woff2' },
   ouvintes: new Set(), montra: null, onda: null, velocidade: 1,
 };
 const video = $('video'), caixa = $('palco-caixa'), tempo = $('tempo'), tempoTxt = $('tempo-txt'), btTocar = $('tocar');
@@ -77,7 +78,13 @@ function aplicar() {
   $('desfazer').disabled = !app.hist.podeDesfazer; $('refazer').disabled = !app.hist.podeRefazer;
   motor.render(app.t); app.verFundo();
   app.avisar('dialogo', d);
-  guardarDepois();
+  guardarDepois(); esperarFontes(d);
+}
+// uma fonte acabada de escolher ainda vem a caminho: quando chega, as letras voltam a medir-se
+function esperarFontes(d) {
+  const p = pedirFontes(fontesDaCena(d)); if (!p) return;
+  const refazer = () => { if (app.dialogo !== d) return; if (app.ocupado) depois.push(refazer); else aplicar(); };
+  p.then(refazer, () => app.mensagem('Não consegui descarregar a fonte. Vê a ligação à internet e escolhe-a outra vez.'));
 }
 // `chave` é onde se guardam as correções. Fica a mesma do princípio ao fim da sessão, e ao retomá-la,
 // para uma correção que muda a duração não ir parar a outro sítio.
