@@ -44,3 +44,9 @@ test('repor sem chave limpa o nível inteiro', () => {
   a = repor(a, 'voz', 'A');
   assert.deepEqual(resolver(a, fA), ORIGEM);
 });
+
+test('fonte: a da voz ganha à da cena, automática numa voz ganha à cena, e uma desconhecida conta como automática', () => {
+  let a = definir({}, 'cena', null, 'fonte', 'maquina'); a = definir(a, 'voz', 'A', 'fonte', 'mao'); a = definir(a, 'voz', 'B', 'fonte', null);
+  assert.deepEqual(['A', 'B', 'C'].map(voz => resolver(a, { id: 'f1', voz }).fonte), ['mao', null, 'maquina']);
+  assert.equal(resolver({ cena: { fonte: 'comic-sans' } }, { id: 'f1', voz: 'A' }).fonte, null);
+});

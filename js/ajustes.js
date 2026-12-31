@@ -1,16 +1,20 @@
 // Ajustes da expressividade por característica da voz, em três níveis: cena → voz → frase.
 // Um nível mais fino ganha ao mais largo, chave a chave. Guardam-se no .json em `ajustes`.
 
+import { eFonte } from './fontes.js';
+
 export const ORIGEM = Object.freeze({
   expressividade: 0.75, // mestre (0–1), o slider da v40
   intensidade: 1, ritmo: 1, melodia: 1, emocao: 1, // multiplicadores 0–2
   fluidez: null, // null = a calculada pela demo; número = fixa (0–0,2)
+  fonte: null, // null = a que sai do modo de falar; senão, uma chave de js/fontes.js
   efeitos: Object.freeze({ massa: 1, letra: 1, atropelo: 1, anafora: 1, sussurro: 1 }), // força 0–1
 });
 
 const LIMITES = { expressividade: [0, 1], intensidade: [0, 2], ritmo: [0, 2], melodia: [0, 2], emocao: [0, 2], fluidez: [0, 0.2] };
 const limitar = (chave, v) => {
   if (v == null) return v;
+  if (chave === 'fonte') return eFonte(v) ? v : null;
   if (chave.startsWith('efeitos.')) return Math.min(1, Math.max(0, v));
   const l = LIMITES[chave]; return l ? Math.min(l[1], Math.max(l[0], v)) : v;
 };

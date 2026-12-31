@@ -2,6 +2,7 @@
 // Cada slider mostra "am" desenhado em cinco valores do que ele mexe; o valor mais perto do atual fica aceso.
 // Arrastar só pré-visualiza; largar guarda no .json (e pode desfazer-se).
 import { ORIGEM, resolver, definir, repor, origemDe } from '../ajustes.js';
+import { FONTES } from '../fontes.js';
 
 const $ = id => document.getElementById(id);
 const num = (x, casas = 2) => (+x).toFixed(casas).replace(/\.?0+$/, '').replace('.', ',');
@@ -95,6 +96,24 @@ export function iniciarAjustar(app) {
     if (!app.repetir) { app.repetirFrase(fraseVista()); rotulo(); }
   }
 
+  // a fonte que a app dá sozinha a uma voz, pelo modo de falar
+  const automatica = voz => app.motor.fonteAutomatica(voz);
+  // a fonte: a automática ou uma à escolha, no âmbito escolhido. Cada botão mostra o nome na própria letra
+  function escolhaDeFonte(r, aj) {
+    const de = origemDe(aj, representante(), 'fonte'), h = document.createElement('h2'), vem = document.createElement('span'), lista = document.createElement('div'), cena = app.ambito === 'cena';
+    h.id = 'fontes-t'; h.textContent = 'Fonte'; vem.className = 'vem'; vem.textContent = cena ? 'Para cada pessoa ter a sua, escolhe “Voz” aqui em cima.' : `${r.fonte ? FONTES[r.fonte].nome : 'automática'} · ${nomeNivel(de)}`; lista.className = 'fontes-lista';
+    const botao = (k, nome, familia, sub) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pre fonte'; b.id = 'fonte-' + (k || 'auto'); b.setAttribute('aria-pressed', String(r.fonte === k));
+      const n = document.createElement('span'); n.textContent = nome; if (familia) n.style.fontFamily = familia; b.append(n); if (sub) { const s = document.createElement('small'); s.textContent = sub; b.append(s); }
+      b.addEventListener('click', () => { if (r.fonte === k && !comparar) return; despachar(); // “Automática” onde nada mais largo manda é só tirar a escolha
+        const sem = repor(app.dialogo.ajustes, app.ambito, alvo(), 'fonte'), a = k || resolver(sem, representante()).fonte ? definir(app.dialogo.ajustes, app.ambito, alvo(), 'fonte', k) : sem;
+        guardar(a, `Fonte ${k ? FONTES[k].nome : 'automática'} (${nomeAmbito()})`); if (!app.repetir) { app.repetirFrase(fraseVista()); rotulo(); } });
+      return b;
+    };
+    lista.append(botao(null, 'Automática', null, cena ? 'pelo modo de falar' : FONTES[automatica(vozAtual())].nome), ...Object.entries(FONTES).map(([k, f]) => botao(k, f.curto, `"${f.amostra}"`)));
+    $('fontes').replaceChildren(h, vem, lista);
+  }
+
   function linhaCaract(c, r, aj) {
     const valor = r[c.k], de = origemDe(aj, representante(), c.k), eixo = c.eixo || FORMA_EMOCAO[(frase() || {}).emocao] || FORMA_EMOCAO.raiva;
     const sub = c.sub || `forma: ${(frase() && frase().emocao) || 'raiva'}`;
@@ -120,7 +139,7 @@ export function iniciarAjustar(app) {
     c.amostras.forEach((x, i) => {
       const s = document.createElement('span'); s.textContent = 'am'; s.style.fontVariationSettings = eixo(x);
       if (c.vibra && x > 0) { s.classList.add('vibra'); s.style.setProperty('--fvs-a', eixo(0)); s.style.setProperty('--fvs-b', eixo(x)); }
-      if (c.serif && (frase() || {}).voz && app.dialogo.vozes && (app.dialogo.vozes.find(v => v.id === frase().voz) || {}).modo?.estilo === 'expressiva') s.style.fontFamily = 'var(--tipo-lettering-serif)';
+      const ft = r.fonte || (c.serif && frase() ? automatica(frase().voz) : 'dito'); if (ft !== 'dito') s.style.fontFamily = FONTES[ft].familia;
       if (i === perto) s.classList.add('perto'); am.append(s);
     });
     const range = document.createElement('input');
@@ -174,6 +193,7 @@ export function iniciarAjustar(app) {
       : app.ambito === 'voz' ? `Vale para todas as frases da voz ${vozAtual()}, por cima da cena.` : 'Vale só para a frase escolhida, por cima da voz e da cena.';
     comparar = false; btComparar.setAttribute('aria-pressed', 'false'); btComparar.disabled = !aj || ![aj.cena, ...Object.values(aj.vozes || {}), ...Object.values(aj.frases || {})].some(c => c && Object.keys(c).length);
     for (const b of pre.querySelectorAll('.pre')) { const v = PREDEFINIDOS.find(p => p[0] === b.dataset.nome)[1] || ORIGEM; b.setAttribute('aria-pressed', String(['expressividade', 'intensidade', 'ritmo', 'melodia', 'emocao'].every(k => Math.abs(v[k] - r[k]) < 1e-9))); }
+    escolhaDeFonte(r, aj);
     caixa.replaceChildren(...CARACT.map(c => linhaCaract(c, r, aj)));
     efeitos.replaceChildren(...EFEITOS.map(e => linhaEfeito(e, r)));
     painel.scrollTop = rolar;

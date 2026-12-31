@@ -1,3 +1,5 @@
 Software e fontes de terceiros incluídos ou descarregados pela app
 
 transformers.js (Apache-2.0), onnxruntime-web (MIT), Pyodide e numpy (MPL-2.0 / BSD), coi-serviceworker (MIT), harfbuzzjs 1.6.4 (MIT), woff2-encoder 2.0.0 (MIT). Modelos: Demucs (MIT), pyannote segmentation (MIT), WeSpeaker (Apache-2.0), Whisper (MIT), emotion2vec+ (licença do modelo FunASR), DistilRoBERTa emoção (Apache-2.0). Fontes Dito: OFL.
+
+Fontes para escolher por voz, variáveis, criadas a partir do desenho normal de fontes que não são variáveis (todas OFL; textos completos em fontes/OFL-Dito*.txt): Dito Cursiva (da Lobster), Dito Mão (da Gochi Hand), Dito Máquina (da Courier Prime), Dito Contraste (da DM Serif Display), Dito Gótica (da Pirata One), Dito Déco (da Righteous), Dito BD (da Bangers), Dito Digital (da Audiowide).

@@ -105,3 +105,9 @@ Reforço da identidade "Prova tipográfica", escolhido pelo Luís entre três pr
 ## Medo e tristeza misturados (31 dez)
 
 - `js/motor/mistura.js` dá mais peso à mais forte ao desenhar (60/40 desenha-se como 88/12; decisão de 31 dez). Os dados e as percentagens mostradas ficam como a análise os deu.
+
+## A fonte de cada voz (31 dez)
+- Em Ajustar, "Fonte": a automática (expressiva em Dito Serif, as outras em Dito) ou uma de dez, escolhida para a cena, para uma voz ou para uma frase. Vale no palco, na lista de frases, no Porquê e em todas as exportações. Fica em `ajustes` como `fonte`, e desfaz-se como os outros ajustes.
+- js/fontes.js tem a lista, a espessura da haste por peso (para nenhuma letra ficar num fio) e até onde a tinta chega. Cada fonte (0,6 a 1,5 MB) só se descarrega quando uma voz a usa; a lista mostra amostras de 2 KB.
+- As oito novas nasceram do desenho normal de fontes que não são variáveis. `sh ferramentas/fontes/todas.sh PASTA` volta a fazê-las: engrossar.py cria o fino e o grosso (desloca os lados do contorno sem mudar o número de pontos; onde os lados se cruzariam, cede o mais curto), preparar.py cria a largura e acerta a altura pela da Dito, build_dito.py junta ANGL, ROND, WOBL e slnt.
+- Limites: nenhuma tem os eixos de altura da Dito, por isso na tristeza e na surpresa a altura vem do tamanho. Cursiva, Contraste e BD não chegam ao muito fino. A BD só tem maiúsculas.

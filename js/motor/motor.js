@@ -3,6 +3,7 @@
 // apagaria as receitas atuais e por isso já não escreve por cima deste ficheiro.
 import { ORIGEM } from '../ajustes.js';
 import { destacar } from './mistura.js';
+import { FONTES, eFonte, hasteDe } from '../fontes.js';
 
 export function criarMotor(palco, opcoes = {}) {
 const AJ0 = ORIGEM;
@@ -294,14 +295,16 @@ const Ep = p => p ? AJ(p).expressividade : AJ0.expressividade;
 
 // v38: o perfil diz quanto a voz varia; uma voz regular fica com menos contraste (Dito contido)
 function kPerfil(p){ const pf=PROF&&PROF[p.v]; return !pf ? 1 : pf.estilo==='regular' ? 0.7 : pf.estilo==='expressiva' ? 1 : 0.85; }
-const isSerif = p => !!(PROF && PROF[p.v] && PROF[p.v].estilo==='expressiva');
+// a fonte escolhida à mão ganha; sem escolha, o modo de falar decide entre a Dito e a Dito Serif
+const fonteDe = p => { const k=AJ(p).fonte; return eFonte(k) ? k : PROF && PROF[p.v] && PROF[p.v].estilo==='expressiva' ? 'serif' : 'dito'; };
 function letterStyle(p, w, li, mode){
   const aj = AJ(p), e = aj.expressividade*kPerfil(p), eI = e*aj.intensidade, eR = e*aj.ritmo, eE = e*aj.emocao, eM = e*aj.melodia;
   const ri = clamp(0.5 + (w.rel??(w.int-0.5)), 0, 1);
+  const fonte = mode.profile ? fonteDe(p) : 'dito';
   const poster = mode.id==='cartaz', liq = mode.id==='liquido';
   // o slider da Emoção também conta aqui: a zero, a raiva não engrossa nada (com 1 ou mais, tudo como antes)
   // sem raiva, o peso máximo é mais baixo e a força mostra-se sobretudo no tamanho
-  const preto = Math.min(1,1.4*(mixForma(p,w).raiva||0)*Math.min(1,aj.emocao)), topo = lerp(mode.profile&&isSerif(p)?720:800, 1000, preto);
+  const preto = Math.min(1,1.4*(mixForma(p,w).raiva||0)*Math.min(1,aj.emocao)), topo = lerp(fonte==='serif'?720:800, 1000, preto);
   // cartaz: contraste extremo (fina a black); líquido: sempre cheio, para as letras se poderem fundir
   let wght = poster ? lerp(430, ri<0.5 ? lerp(160,430,ri*2) : lerp(430,topo,(ri-0.5)*2), eI) : 430 + (ri-0.5)*2*420*eI;
   let wdth = 100 + (0.5-p.rate)*2*50*eR; // v38: largura = ritmo (±50)
@@ -311,7 +314,7 @@ function letterStyle(p, w, li, mode){
   // EMOÇÕES: cada uma é um conjunto de desvios dos eixos; a frase soma-os pesados pela mistura (ex.: 65% raiva + 35% medo)
   const MX = mixForma(p,w), A_ = k=>(MX[k]||0)*eE;
   let etrack = 0;
-  const serif = !!(mode.profile && isSerif(p)); // o Dito Serif não tem YTUC/YTLC/XOPQ/YOPQ: traduzir
+  const serif = fonte!=='dito'; // só a Dito tem YTUC/YTLC/XOPQ/YOPQ: nas outras, traduzir
   let ROND0 = 0, WOBL0 = 0, slnt0 = 0;
   // 28 dez: receitas mais fortes, cada emoção com um sinal só dela: raiva = cantos, alegria = redonda e dançante, tristeza = baixa e leve,
   // medo = fina e inclinada, surpresa = larga e aberta, nojo = estreita, de cantos cortados e letras afastadas
@@ -343,10 +346,12 @@ function letterStyle(p, w, li, mode){
   let WOBL = clamp(100*F + WOBL0 + WOBLa, 0, WOBLa>0 && wght>=500 ? 35 : 20)*Math.max(0,1-A_('raiva')-A_('nojo')); // a regra de 2 dez também vale para a alegria
   const vt = w.src && w.src.medidas ? +w.src.medidas.variacao_tom_st : NaN, dur = w.end-w.start;
   if(isFinite(vt) && dur>=0.45){ const vib = clamp((vt-4)/6,0,1)*clamp((dur-0.45)/0.5,0,1)*eM; WOBL = Math.max(WOBL, vib*(wght>=500?35:20)); }
-  const ax={wght,wdth,YTUC,YTLC,GRAD,XOPQ,YOPQ,slnt,ANGL,ROND,WOBL,serif};
+  const ax={wght,wdth,YTUC,YTLC,GRAD,XOPQ,YOPQ,slnt,ANGL,ROND,WOBL,serif,fonte};
   return {ax, fvs:fvsOf(ax), scaleY:clamp(scaleY,.6,1.45), track, cap:serif?0.7:YTUC/1000, serif, rot};
 }
 function fvsOf(a){
+  if(a.fonte && FONTES[a.fonte].derivada) // sem GRAD: o soco e a raiva engrossam pelo peso. O browser corta no limite de cada fonte
+    return `"wght" ${clamp(a.wght+a.GRAD*0.8,100,900).toFixed(0)},"wdth" ${clamp(a.wdth,62,150).toFixed(1)},"slnt" ${clamp(a.slnt,-15,0).toFixed(1)},"ANGL" ${a.ANGL.toFixed(0)},"ROND" ${(a.ROND??0).toFixed(0)},"WOBL" ${(a.WOBL??0).toFixed(0)}`;
   if(a.serif){ // Dito Serif: wdth 50–150, wght 100–900, GRAD −50..100 (os outros eixos não existem)
     return `"wght" ${clamp(a.wght,100,900).toFixed(0)},"wdth" ${clamp(a.wdth,50,150).toFixed(1)},"GRAD" ${clamp(a.GRAD,-50,100).toFixed(0)},"slnt" ${clamp(a.slnt,-15,0).toFixed(1)},"opsz" ${(a.opsz??144).toFixed(0)},"ANGL" ${a.ANGL.toFixed(0)},"ROND" ${(a.ROND??0).toFixed(0)},"WOBL" ${(a.WOBL??0).toFixed(0)}`;
   }
@@ -356,7 +361,7 @@ function fvsOf(a){
 const SEED={wght:120,wdth:30,YTUC:640,YTLC:470,GRAD:0,XOPQ:60,YOPQ:50,slnt:0,ANGL:0};
 // as letras de uma palavra acabam de entrar enquanto ela é dita (sincronização ≤0,2 s): palavra comprida dita depressa = letras mais seguidas
 const stgW=(w,base)=>Math.min(base, Math.max(0.008,(w.end-w.start)*0.7/Math.max(1,[...w.text].length-1)));
-function mixAx(a,b,k){ const o={}; for(const key in a) o[key]= key in b ? a[key]+(b[key]-a[key])*k : a[key]; return o; }
+function mixAx(a,b,k){ const o={}; for(const key in a) o[key]= !(key in b) ? a[key] : typeof a[key]==='number' ? a[key]+(b[key]-a[key])*k : b[key]; return o; } // a fonte é a da letra que fica
 // ---------- Legibilidade ----------
 // espessura da haste (em) da Dito por tamanho ótico × peso (medida com fontTools, wdth 100)
 const STEM_O=[8,14,24,36,72,144], STEM_W=[100,140,200,300,400,600,1000];
@@ -371,11 +376,15 @@ const opszOf=(fs,SW)=>clamp(fs/SW*360*0.75, 8, 144);
 function legib(ax, fs, SW){
   if(!SW) return ax;
   const o={...ax}; o.opsz=opszOf(fs,SW);
-  const minPx=SW*0.0038; let w=o.wght; while(w<1000 && stemEm(o.opsz,w)*fs<minPx) w+=10; o.wght=Math.min(1000,w);
+  const minPx=SW*0.0038; let w=o.wght; const haste=o.fonte&&FONTES[o.fonte].derivada ? x=>hasteDe(o.fonte,x) : x=>stemEm(o.opsz,x);
+  while(w<1000 && haste(w)*fs<minPx) w+=10; o.wght=Math.min(1000,w);
   o.wdth=Math.max(o.wdth, lerp(60,25,clamp((fs/SW-0.06)/0.08,0,1)), o.wght>=850 ? 40 : 25);
   return o; }
 // tinta real de cada letra acima/abaixo da linha de base (em), para as linhas não se tocarem
 function inkEm(ch, ax){
+  const T=ax.fonte&&FONTES[ax.fonte].tinta;
+  if(T) return [/[ÀÁÂÃÄÈÉÊÌÍÎÒÓÔÕÚÙÛÑ]/.test(ch)?T.MA : /[A-Z0-9?!%&@#ÇßÆŒ]/.test(ch)?T.M : /[àáâãäèéêìíîòóôõúùûñ]/.test(ch)?T.ma : /[bdfhklt'"’“”(){}\[\]\/|]/.test(ch)?T.asc : /[ij]/.test(ch)?T.ij : /[.,…_]/.test(ch)?0.15 : /[-–—~+=*]/.test(ch)?0.45 : T.x,
+    /[gjpqyçQÇ,;(){}\[\]]/.test(ch)?T.desc:0];
   let up, dn=0; if(ax.serif) ax={...ax, YTUC:710, YTLC:560};
   if(/[ÀÁÂÃÄÈÉÊÌÍÎÒÓÔÕÚÙÛÑ]/.test(ch)) up=ax.YTUC/1000+0.23;
   else if(/[A-Z0-9?!%&@#ÇßÆŒ]/.test(ch)) up=ax.YTUC/1000+0.01;
@@ -484,6 +493,8 @@ function breakLines(words){
 // baseline do Roboto Flex numa caixa de line-height 1
 const BASES = {};
 function measureBaseline(){ MODES.forEach(m=>{ BASES[m.font]=measureBase1(m.font); }); BASES['Dito Serif']=measureBase1('Dito Serif'); }
+// as derivadas foram feitas com as medidas verticais da Dito: a linha de base é a mesma, e não é preciso tê-las carregadas
+const baseDaFonte=k=>BASES[k==='serif'?'Dito Serif':'Dito'];
 function measureBase1(font){
   const o=document.createElement('span');
   o.style.cssText=`position:absolute;visibility:hidden;font:100px "${font}";line-height:1;display:inline-block`;
@@ -610,7 +621,7 @@ function layoutSpeech(st, p, rs=1){
       s.ax=legib(s.ax, fs, U); s.fvs=fvsOf(s.ax);
       const sp=document.createElement('span'); sp.className='l'; sp.textContent=ch;
       sp.style.fontSize=fs+'px';
-      const B_ = s.serif ? (BASES['Dito Serif']||BASE) : BASE; if(s.serif) sp.style.fontFamily='"Dito Serif",serif';
+      const B_ = baseDaFonte(s.ax.fonte)||BASE; if(s.serif) sp.style.fontFamily=FONTES[s.ax.fonte].familia+',serif';
       sp.style.fontVariationSettings=s.fvs;
       sp.style.marginRight = s.track+'em';
       sp.style.marginBottom = -(1-B_)+'em';
@@ -729,7 +740,7 @@ function layoutFill(st, p){
       chars.forEach((ch,li)=>{
         const s=letterStyle(p,w,li,mode);
         const sp=document.createElement('span'); sp.className='l'; sp.textContent=ch;
-        const B_ = s.serif ? (BASES['Dito Serif']||BASE) : BASE; if(s.serif) sp.style.fontFamily='"Dito Serif",serif';
+        const B_ = baseDaFonte(s.ax.fonte)||BASE; if(s.serif) sp.style.fontFamily=FONTES[s.ax.fonte].familia+',serif';
         sp.style.fontVariationSettings=s.fvs;
         sp.style.marginRight = Math.max(0.005,s.track)+'em'; // esticada na vertical, letra encostada colava à vizinha
         sp.style.marginBottom = -(1-B_)+'em';
@@ -1025,12 +1036,12 @@ function leitura(tt){
     for(const k of ['forca','ritmo','emocao']){ const s=lida[k][wi][li]; lida.dif[k]={}; for(const e of ['wght','wdth','YTLC','XOPQ','YOPQ','slnt','ANGL','ROND','WOBL']) lida.dif[k][e]=s?ax[e]-s.ax[e]:0; lida.tamanho[k]=s?eu.fs/s.fs:1; }
   }
   const md=(w.src&&w.src.medidas)||{}, pf=PROF&&PROF[p.v], hz=+md.tom_hz||0, ref=pf?pf.tomHz:null, mel=melDe(p,eu), hold=w.hold>=0&&ls[w.hold], outra=hold&&ls.find(o=>o!==hold);
-  return { frase:(p.src||{}).id??null, texto:w.text, voz:p.v, forca:w.int, ritmo:p.rate, mistura:mixDe(p,w), dif:lida.dif, tamanho:lida.tamanho, serif:!!ax.serif,
+  return { frase:(p.src||{}).id??null, texto:w.text, voz:p.v, forca:w.int, ritmo:p.rate, mistura:mixDe(p,w), dif:lida.dif, tamanho:lida.tamanho, serif:!!ax.serif, fonte:ax.fonte, escolhida:eFonte(AJ(p).fonte),
     tom:hz>0&&ref>0 ? 12*Math.log2(hz/ref) : null, desvio:reduce||p.momento&&!isCalm(p) ? 0 : mel*(mel>0?0.1:0.04)*Ep(p), // em corpos de letra, como no render
     segura:outra && hold.ax.wdth-outra.ax.wdth>=5 ? [...w.text][w.hold] : null,
     maiusculas:w.int>=CAPS, sussurro:fxSus(p)*FXk(p,'sussurro'), estreitada:Math.max(0,(eu.wdthQuer??ax.wdth)-ax.wdth),
     modo:pf ? { estilo:pf.estilo, inclina:7*Math.max(0,pf.r)*AJ(p).expressividade*kPerfil(p) } : null,
-    letras:ls.map(o=>({ch:o.el.textContent, fvs:fvsOf(o.ax), serif:!!o.ax.serif, cor:o.col})), eixos:{...ax} };
+    letras:ls.map(o=>({ch:o.el.textContent, fvs:fvsOf(o.ax), fonte:o.ax.fonte, cor:o.col})), eixos:{...ax} };
 }
 // ---------- Frase parada, para o cartaz ----------
 // Assenta uma frase como se mais nenhuma viesse a seguir e diz que retângulo de tinta ocupa, em px do palco.
@@ -1040,7 +1051,7 @@ function parada(i){
   phrases=todas; p.until=u; p.fadeAt=f; st.cur=-1;
   const sr=st.el.getBoundingClientRect(), b={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};
   for(const o of st.letters){ if(!o.el.textContent.trim()) continue;
-    const r=o.el.getBoundingClientRect(), B=(o.ax.serif&&BASES['Dito Serif'])||BASES.Dito||0.8, [up,dn]=inkEm(o.el.textContent,o.ax), y=r.top-sr.top+r.height*B;
+    const r=o.el.getBoundingClientRect(), B=baseDaFonte(o.ax.fonte)||0.8, [up,dn]=inkEm(o.el.textContent,o.ax), y=r.top-sr.top+r.height*B;
     b.x0=Math.min(b.x0,r.left-sr.left); b.x1=Math.max(b.x1,r.right-sr.left); b.y0=Math.min(b.y0,y-r.height*up); b.y1=Math.max(b.y1,y+r.height*dn); }
   return { ...b, id:(p.src||{}).id??null, coluna:posDe(p.v)[1], voz:p.v, inicio:p.start, fim:p.end };
 }
@@ -1050,6 +1061,7 @@ return {
   render,
   reiniciar,
   medirBase(){ measureBaseline(); },
+  fonteAutomatica(voz){ return PROF && PROF[voz] && PROF[voz].estilo==='expressiva' ? 'serif' : 'dito'; }, // pelo modo de falar
   definirAjustes(fn){ ajusteDe=fn; reiniciar(); },
   definirMovimentoReduzido(sim){ reduce=!!sim; },
   get movimentoReduzido(){ return reduce; },

@@ -3,23 +3,22 @@
 // Vários fotogramas vão juntos numa só imagem SVG, para as fontes só serem lidas uma vez por lote.
 import { crc32, zipBlob } from './zip.js';
 import { fotogramasPorImagem } from '../capacidades.js';
+import { FONTES, cssDasFontes } from '../fontes.js';
 
 const CSS_PALCO = '.block,.goo{position:absolute;inset:0}.line{position:absolute;display:flex;align-items:flex-end;white-space:nowrap;font-family:"Dito",sans-serif}.l{display:inline-block;line-height:1;height:1em}.gap{display:inline-block;width:.22em;height:1px}';
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-let FONTES = null;
+const EMBUTIDAS = new Map(); // chave → promessa da regra @font-face com o ficheiro lá dentro
 async function dataUrl(url) {
-  const b = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  const r = await fetch(url); if (!r.ok) throw new Error(`não consegui ler a fonte ${url}`);
+  const b = new Uint8Array(await r.arrayBuffer());
   let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   return 'data:font/woff2;base64,' + btoa(s);
 }
-export async function fontesEmbutidas(urls) {
-  if (FONTES) return FONTES;
-  const [d, s] = await Promise.all([dataUrl(urls.dito), dataUrl(urls.serif)]);
-  return FONTES = {
-    dito: `@font-face{font-family:"Dito";src:url(${d}) format("woff2")}`,
-    serif: `@font-face{font-family:"Dito Serif";src:url(${s}) format("woff2")}`,
-  };
+/** As fontes que a cena usa (`chaves`), prontas a ir dentro de uma imagem: {chave: '@font-face…'}. */
+export async function fontesEmbutidas(urls, chaves = ['dito', 'serif']) {
+  const regra = k => { if (!EMBUTIDAS.has(k)) EMBUTIDAS.set(k, dataUrl(urls[k]).then(u => `@font-face{font-family:${FONTES[k].familia};src:url(${u}) format("woff2")}`).catch(e => { EMBUTIDAS.delete(k); throw e; })); return EMBUTIDAS.get(k); };
+  return Object.fromEntries(await Promise.all(chaves.map(async k => [k, await regra(k)])));
 }
 
 export function tamanhoSaida(SW, SH, escolha, videoWH) {
@@ -67,7 +66,7 @@ async function fotogramas(motor, { t0, t1, fps, OW, OH, fontes, aoProgresso = ()
         : `<foreignObject x="0" y="${j * SH}" width="${SW}" height="${SH}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${SW}px;height:${SH}px;overflow:hidden">${x}</div></foreignObject>`).join('');
       // preserveAspectRatio="none": sem ele, o arredondamento da altura do palco acumulava-se e o texto descia
       // uma fração de píxel por fotograma dentro do lote, voltando ao sítio de 16 em 16 imagens
-      const css = fontes.dito + (partes.includes('Dito Serif') ? fontes.serif : '') + CSS_PALCO;
+      const css = cssDasFontes(fontes, partes) + CSS_PALCO;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${OW}" height="${OH * n}"${umAum ? '' : ` viewBox="0 0 ${SW} ${SH * n}" preserveAspectRatio="none"`}><style>${esc(css)}</style>${partes}</svg>`;
       img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
     }

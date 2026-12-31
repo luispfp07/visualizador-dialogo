@@ -1,14 +1,28 @@
 // As letras do palco em contornos: o que se vê parado, sem fontes nem imagens, para abrir em qualquer programa de desenho.
 // O browser não dá os contornos de uma fonte variável. O HarfBuzz lê o mesmo ficheiro de fonte e calcula-os com os mesmos eixos.
 // Tudo isto (0,9 MB, além das fontes) só se descarrega quando se exporta em vetores.
-let LIGADO = null;
-/** Abre as fontes. Devolve {letra, texto}. Se falhar (sem rede, por exemplo), a tentativa seguinte começa de novo. */
-export const abrirContornos = urls => LIGADO ??= ligar(urls).catch(e => { LIGADO = null; throw e; });
+let LIGADO = null; const ABERTAS = new Map(); // chave → promessa da fonte aberta
+/** Abre as fontes `chaves` (as da cena) e a da interface. Devolve {letra, texto}. Se falhar (sem rede, por exemplo), a tentativa seguinte começa de novo. */
+export async function abrirContornos(urls, chaves = ['dito', 'serif']) {
+  const abrir = await (LIGADO ??= ligar().catch(e => { LIGADO = null; throw e; }));
+  const uma = k => { if (!ABERTAS.has(k)) ABERTAS.set(k, abrir(urls[k]).catch(e => { ABERTAS.delete(k); throw e; })); return ABERTAS.get(k); };
+  const [interfaceF, ...fs] = await Promise.all(['interface', ...chaves].map(uma)), F = Object.fromEntries(chaves.map((k, i) => [k, fs[i]]));
+  return {
+    /** Os contornos de uma letra lida por `lerLetras`. */
+    letra: o => F[o.fonte](o.txt, o.eixos).gs.flatMap(g => mover(g.d, [o.m[0], o.m[1], o.m[2], o.m[3], o.m[4] + o.m[0] * g.x, o.m[5] + o.m[1] * g.x])),
+    /** Uma linha de texto da interface (o título e as notas do cartaz). Corta com reticências o que passar de `max`. */
+    texto(txt, x, y, tam, peso, al = 'left', max = Infinity) {
+      const e = `"wght" ${peso}`; let s = txt; while (s.length > 1 && interfaceF(s, e).avanco * tam > max) s = s.slice(0, -2).trimEnd() + '…';
+      const l = interfaceF(s, e), x0 = x - (al === 'right' ? l.avanco : al === 'center' ? l.avanco / 2 : 0) * tam;
+      return l.gs.flatMap(g => mover(g.d, [tam, 0, 0, tam, x0 + g.x * tam, y]));
+    },
+  };
+}
 
 const ESC = 16; // o HarfBuzz arredonda às unidades da fonte: pede-se 16 vezes maior
-async function ligar(urls) {
+async function ligar() {
   const [hb, { default: abrirWoff2 }] = await Promise.all([import('../../vendor/harfbuzz/index.mjs'), import('../../vendor/woff2/decompress.js')]);
-  const fonte = async url => {
+  return async url => {
     const r = await fetch(url); if (!r.ok) throw new Error(`não consegui ler a fonte ${url}`);
     const f = new hb.Font(new hb.Face(new hb.Blob(await abrirWoff2(await r.arrayBuffer())), 0)), upem = f.face.upem; f.setScale(upem * ESC, upem * ESC);
     const vistos = new Map(); let eixosAtuais = null;
@@ -21,17 +35,6 @@ async function ligar(urls) {
       b.getGlyphInfos().forEach((g, i) => { gs.push({ x: (x + pos[i].xOffset) / un, d: lerCaminho(f.glyphToPath(g.codepoint), 1 / un) }); x += pos[i].xAdvance; });
       const r2 = { gs, avanco: x / un }; vistos.set(k, r2); return r2;
     };
-  };
-  const [dito, serif, interfaceF] = await Promise.all([urls.dito, urls.serif, urls.interface].map(fonte));
-  return {
-    /** Os contornos de uma letra lida por `lerLetras`. */
-    letra: o => (o.serif ? serif : dito)(o.txt, o.eixos).gs.flatMap(g => mover(g.d, [o.m[0], o.m[1], o.m[2], o.m[3], o.m[4] + o.m[0] * g.x, o.m[5] + o.m[1] * g.x])),
-    /** Uma linha de texto da interface (o título e as notas do cartaz). Corta com reticências o que passar de `max`. */
-    texto(txt, x, y, tam, peso, al = 'left', max = Infinity) {
-      const e = `"wght" ${peso}`; let s = txt; while (s.length > 1 && interfaceF(s, e).avanco * tam > max) s = s.slice(0, -2).trimEnd() + '…';
-      const l = interfaceF(s, e), x0 = x - (al === 'right' ? l.avanco : al === 'center' ? l.avanco / 2 : 0) * tam;
-      return l.gs.flatMap(g => mover(g.d, [tam, 0, 0, tam, x0 + g.x * tam, y]));
-    },
   };
 }
 export const lerEixos = s => [...s.matchAll(/"(\w{4})"\s+(-?[\d.]+)/g)].map(m => [m[1], +m[2]]);
@@ -51,7 +54,7 @@ export function lerLetras(palco) {
   return ls.map((o, i) => {
     const c = caixas[i], base = parseFloat(o.el.style.transformOrigin.split(' ')[1]) / 100, fs = c.height;
     const m = B.translate(c.left - r0.left + c.width / 2, c.top - r0.top + fs * base).rotate(parseFloat(antes[i][1]) || 0).multiply(new DOMMatrix(antes[i][0] || 'none')).translate(-c.width / 2, 0).scale(fs, fs);
-    return { txt: o.el.textContent, serif: !!o.ax.serif, eixos: o.el.style.fontVariationSettings, cor: emHex(getComputedStyle(o.el).color), palavra: o.w, m: [m.a, m.b, m.c, m.d, m.e, m.f] };
+    return { txt: o.el.textContent, fonte: o.ax.fonte, eixos: o.el.style.fontVariationSettings, cor: emHex(getComputedStyle(o.el).color), palavra: o.w, m: [m.a, m.b, m.c, m.d, m.e, m.f] };
   });
 }
 const emHex = c => '#' + c.match(/[\d.]+/g).slice(0, 3).map(v => Math.round(+v).toString(16).padStart(2, '0')).join('');

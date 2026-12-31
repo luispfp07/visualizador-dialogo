@@ -6,7 +6,7 @@ import { lerDialogo } from '../js/dados.js';
 import { cenaTeste } from './cena.mjs';
 
 const nada = { wght: 0, wdth: 0, YTLC: 0, XOPQ: 0, YOPQ: 0, slnt: 0, ANGL: 0, ROND: 0, WOBL: 0 };
-const base = { texto: 'olá', forca: 0.5, ritmo: 0.5, mistura: { neutro: 1 }, tom: 0, segura: null, sussurro: 0, maiusculas: false, serif: false, dif: { forca: nada, ritmo: nada, emocao: nada }, tamanho: { forca: 1, ritmo: 1, emocao: 1 }, desvio: 0, estreitada: 0, voz: 'A', modo: null, eixos: { wght: 430, wdth: 100 } };
+const base = { texto: 'olá', forca: 0.5, ritmo: 0.5, mistura: { neutro: 1 }, tom: 0, segura: null, sussurro: 0, maiusculas: false, serif: false, fonte: 'dito', dif: { forca: nada, ritmo: nada, emocao: nada }, tamanho: { forca: 1, ritmo: 1, emocao: 1 }, desvio: 0, estreitada: 0, voz: 'A', modo: null, eixos: { wght: 430, wdth: 100 } };
 test('uma palavra dita de forma normal não inventa efeitos', () => {
   assert.deepEqual(descrever(base).map(x => x.faz), ['peso normal', 'largura normal', 'forma normal', 'fica na linha']);
 });
@@ -32,8 +32,9 @@ test('porquê: o tom só sobe se a letra subir', () => { assert.equal(descrever(
 test('porquê: uma palavra apertada para caber na linha di-lo', () => {
   assert.match(rodape({ ...base, estreitada: 40, eixos: { wght: 700, wdth: 60 } })[1], /largura 60: estreitada para caber/); assert.doesNotMatch(rodape(base)[1], /estreitada/);
 });
-test('porquê: diz de onde vem a Dito Serif', () => assert.equal(rodape({ ...base, serif: true, modo: { estilo: 'expressiva', inclina: 5 } })[0], 'Dito Serif inclinada: a voz A costuma variar muito e falar depressa.'));
+test('porquê: diz de onde vem a Dito Serif', () => assert.equal(rodape({ ...base, serif: true, fonte: 'serif', modo: { estilo: 'expressiva', inclina: 5 } })[0], 'Dito Serif inclinada: a voz A costuma variar muito e falar depressa.'));
 test('legenda: duas vozes ao mesmo tempo ficam as duas, uma por linha', () => {
   const p = (texto, inicio, fim) => ({ texto, inicio, fim }), d = { frases: [{ voz: 'A', inicio: 1, fim: 3, palavras: [p('Um', 1, 1.5), p('bocadinho?!', 1.5, 3)] }, { voz: 'B', inicio: 2, fim: 4, palavras: [p('Desculpa.', 2, 4)] }] };
   assert.deepEqual(linhasLegenda(legendaEm(d, 2.5)), ['– Um bocadinho?!', '– Desculpa.']); assert.equal(legendaEm(d, 1.5), 'Um bocadinho?!'); assert.equal(legendaEm(d, 3.1), 'Desculpa.');
 });
+test('porquê: uma fonte escolhida à mão diz-se escolhida', () => assert.equal(rodape({ ...base, serif: true, fonte: 'maquina', escolhida: true, modo: { estilo: 'expressiva', inclina: 0 } })[0], 'Dito Máquina, escolhida por ti.'));

@@ -1,6 +1,7 @@
 // Passo Exportar · sequência PNG transparente num .zip (como na v40) e o .json corrigido.
 import { fotogramasPorImagem } from '../capacidades.js';
 import { serializar } from '../dados.js';
+import { fontesDaCena, pedirFontes } from '../fontes.js';
 import { exportarSequencia, fontesEmbutidas, tamanhoSaida, descarregar } from '../exportar/fotogramas.js';
 import { exportarCartaz, desenharCartaz, A3 } from '../exportar/cartaz.js';
 import { exportarVetores } from '../exportar/vetores.js';
@@ -30,7 +31,7 @@ export function iniciarExportar(app) {
   const tamanho = () => tamanhoSaida(app.ar || palco().clientWidth / palco().clientHeight, 1, $('exp-tamanho').value, app.video.wh);
 
   // ---------- cartaz ----------
-  const eCartaz = () => saida() === 'cartaz', opCartaz = async () => ({ fontes: await fontesEmbutidas(app.fontes), urls: app.fontes, fundo: $('cartaz-fundo').value, titulo: $('cartaz-titulo').value.trim(), tipo: $('cartaz-tipo').value });
+  const eCartaz = () => saida() === 'cartaz', opCartaz = async () => (await pedirFontes(fontesDaCena(app.dialogo)), { fontes: await fontesEmbutidas(app.fontes, fontesDaCena(app.dialogo)), urls: app.fontes, fundo: $('cartaz-fundo').value, titulo: $('cartaz-titulo').value.trim(), tipo: $('cartaz-tipo').value });
   let tCartaz = 0, serieCartaz = 0;
   function verCartaz(espera = 250) { // a pré-visualização é o próprio cartaz, em pequeno
     clearTimeout(tCartaz); const meu = ++serieCartaz, cv = $('palco-cartaz'), sim = eCartaz() && app.passo === 'exportar' && !!app.dialogo;
@@ -87,7 +88,8 @@ export function iniciarExportar(app) {
     msg.textContent = 'A preparar as fontes…'; const emVetores = s === 'svg';
     let r = null, erro = null;
     try {
-      const fontes = emVetores ? null : await fontesEmbutidas(app.fontes);
+      await pedirFontes(fontesDaCena(app.dialogo)); // as letras medem-se com a fonte já cá
+      const fontes = emVetores ? null : await fontesEmbutidas(app.fontes, fontesDaCena(app.dialogo));
       const aj = app.dialogo.ajustes || {};
       let visto = false; app.verFundo(t0, t1).then(() => { visto = true; });
       for (; !visto && !cancelar; await new Promise(r => setTimeout(r, 50))) if (app.fundoPorVer()) msg.textContent = `A ver o vídeo por trás da letra: faltam ${app.fundoPorVer()} imagens`;

@@ -86,7 +86,6 @@ h1{font-size:var(--tipo-26);line-height:1.15;margin:0 0 var(--esp-3);font-weight
 /* a frase escreve-se como foi dita; aberta para corrigir, volta à letra simples */
 .frase:not(.sel) .txt{font-size:var(--tipo-fala);line-height:1.12;color:var(--cor-fala)}
 .pal.com-forma{font-family:var(--tipo-lettering)}
-.pal.com-forma.serif{font-family:var(--tipo-lettering-serif)}
 .pal{border-radius:var(--raio-pequeno);padding:0 1px}
 .pal.duvida{position:relative;padding:0 3px}
 .pal.duvida::after{content:"";position:absolute;inset:-4px -2px;border:var(--traco-marca) solid var(--cor-revisao);border-radius:50%;pointer-events:none}
@@ -272,6 +271,11 @@ select.ficha{padding-right:var(--esp-2)}
 .palco-caixa:fullscreen{width:100vw;height:100vh;max-width:none;aspect-ratio:auto;border-radius:0;display:grid;place-items:center}
 .palco-caixa:fullscreen :is(.palco,video){inset:0;margin:auto;width:min(100vw,calc(100vh * var(--ar,.8)));height:min(100vh,calc(100vw / var(--ar,.8)))}
 .app[data-passo="ajustar"] .palco-caixa:fullscreen{width:100vw}
+.fontes{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:var(--esp-2) var(--esp-3);margin-bottom:var(--esp-5)}
+.fontes h2{margin:0;font-size:var(--tipo-14);font-weight:var(--peso-forte)}.fontes .vem{font-size:var(--tipo-rotulo);color:var(--cor-camara-texto-secundario)}
+.fontes-lista{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:var(--esp-2)}
+.pre.fonte{display:grid;align-content:center;min-height:56px;padding:var(--esp-1) var(--esp-2);text-align:center;line-height:1.15}
+.pre.fonte span{font-size:var(--tipo-21);font-weight:var(--peso-normal);white-space:nowrap}.pre.fonte#fonte-auto span{font-size:var(--tipo-14)}.pre.fonte small{font-size:var(--tipo-pequeno);font-weight:var(--peso-normal)}
 .predefinidos{display:flex;flex-wrap:wrap;gap:var(--esp-2);margin-bottom:var(--esp-4)}
 .pre,.comparar{min-height:36px;padding:0 var(--esp-3);border:var(--traco-fino) solid var(--cor-camara-borda);border-radius:var(--raio-controlo);background:none;color:var(--cor-camara-texto);font-size:var(--tipo-rotulo);cursor:pointer}
 .pre:hover,.comparar:hover{background:var(--cor-camara-fundo-controlo)}

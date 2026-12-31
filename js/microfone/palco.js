@@ -71,7 +71,7 @@ export class Palco {
     const k = this.escala(st), L = [];
     for (const o of st.letters) {
       const v = velhas.get(chave(o)); if (!v) continue;
-      L.push({ o, dx: (v.x - o.cx) / k, dy: (v.y - o.cy) / k, s: v.fs / (o.fs * k), de: v.ax.serif === o.ax.serif ? v.ax : null, para: o.ax });
+      L.push({ o, dx: (v.x - o.cx) / k, dy: (v.y - o.cy) / k, s: v.fs / (o.fs * k), de: v.ax.fonte === o.ax.fonte ? v.ax : null, para: o.ax });
       if (v.cor !== o.col) { o.el.style.color = v.cor; o.el.getBoundingClientRect(); o.el.style.transition = 'color .6s'; o.el.style.color = o.col; }
     }
     if (L.length) { this.passagem = { t: agora, dur: motivo === 'emocao' ? 0.7 : 0.35, L }; this.mover(agora); }
