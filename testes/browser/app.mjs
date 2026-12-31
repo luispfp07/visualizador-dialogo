@@ -1,6 +1,6 @@
 // A app inteira no Chrome deste computador, sem instalar nada.
 //   node testes/browser/app.mjs            corre todas as partes, em paralelo
-//   node testes/browser/app.mjs exportar   corre só uma (interface, estreito, exportar, comparar, cartaz)
+//   node testes/browser/app.mjs exportar   corre só uma (interface, estreito, exportar, comparar, cartaz, vetores)
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { abrirApp, dormir } from './chrome.mjs';
@@ -151,6 +151,31 @@ const PARTES = {
     const g = await p.ev(async () => { const { desenharCartaz } = await import('/js/exportar/cartaz.js'), { fontesEmbutidas } = await import('/js/exportar/fotogramas.js'); const d = structuredClone(window.__app.dialogo), b = d.frases; d.frases = Array.from({ length: 8 }, (_, k) => structuredClone(b).map(f => { f.id += '_' + k; f.inicio += 24 * k; f.fim += 24 * k; f.palavras.forEach(w => { w.inicio += 24 * k; w.fim += 24 * k; }); return f; })).flat(); d.origem.duracao = 192;
       const t = performance.now(), c = await desenharCartaz(d, { fontes: await fontesEmbutidas(window.__app.fontes), largura: 1400, titulo: 'Cena comprida', fundo: 'escuro' }); return { ms: Math.round(performance.now() - t), img: c.toDataURL('image/png') }; });
     ver('uma cena com 64 falas cabe na folha', g.img.length > 1e5, g.ms + ' ms'); if (process.env.FOTOS) (await import('node:fs')).writeFileSync(process.env.FOTOS + '/comprida.png', Buffer.from(g.img.split(',')[1], 'base64'));
+    ver('sem erros na página', !p.erros.length, p.erros.join(' | ')); await p.fechar();
+  },
+  async vetores() {
+    const p = await abrirApp(); await exemplo(p); await passo(p, 'exportar');
+    // o cartaz em contornos e o cartaz em imagem têm de ser a mesma folha, com palavras em destaque e tudo.
+    // Na altura aceitam-se 3 px (1 px do palco): o browser arredonda a linha de base de cada letra ao píxel, os contornos não.
+    const c = await p.ev(async () => {
+      const { desenharCartaz, cartazEmContornos } = await import('/js/exportar/cartaz.js'), { svg } = await import('/js/exportar/contornos.js'), { fontesEmbutidas } = await import('/js/exportar/fotogramas.js');
+      const a = window.__app, d = structuredClone(a.dialogo), w = d.frases[3].palavras[1]; w.momento = true; w.momento_tipo = 'forte';
+      const op = { fontes: await fontesEmbutidas(a.fontes), urls: a.fontes, largura: 1754, titulo: 'Avó, já são três', fundo: 'transparente' }, cv = await desenharCartaz(d, op), t = performance.now(), des = await cartazEmContornos(d, op), ms = Math.round(performance.now() - t), txt = svg(des);
+      const img = new Image(); img.src = URL.createObjectURL(new Blob([txt], { type: 'image/svg+xml' })); await img.decode(); const k = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }), x = k.getContext('2d'); x.drawImage(img, 0, 0);
+      const falas = cv.falas.map(f => { const q = [f.x - 9, f.y - 9, f.w + 18, f.h + 18].map(Math.round), u = cv.getContext('2d').getImageData(...q).data, v = x.getImageData(...q).data; let n = 0, tinta = 0, cor = 0; const L = q[2] * 4, perto = (z, i) => { for (let j = -3; j <= 3; j++) if (z[i + j * L + 3] > 100) return true; return false; }; for (let i = 0; i < u.length; i += 4) { if ((u[i + 3] > 200 && !perto(v, i)) || (v[i + 3] > 200 && !perto(u, i))) n++; if (u[i + 3] > 250 && v[i + 3] > 250) { tinta++; if (Math.abs(u[i] - v[i]) + Math.abs(u[i + 1] - v[i + 1]) + Math.abs(u[i + 2] - v[i + 2]) > 9) cor++; } } return { dif: +(n / tinta).toFixed(4), cor, tinta }; });
+      return { ms, falas, kb: Math.round(txt.length / 1024), semFonte: !/<text|<image|font/.test(txt), a: cv.toDataURL(), b: k.toDataURL() };
+    });
+    ver('cada fala em contornos é igual à da imagem, na forma e na cor', c.falas.length === 8 + 2 && c.falas.every(f => f.tinta > 500 && f.dif < 0.01 && f.cor < f.tinta * 0.01) && c.semFonte, JSON.stringify({ falas: c.falas, ms: c.ms, kb: c.kb }));
+    const z = await exportar(p, 'svg', { tam: '1080' }); ver('.zip de vetores', z.h?.startsWith('PK'), JSON.stringify(z));
+    const f = await p.ev(async () => {
+      const b = await window.__ultimoFicheiro.arrayBuffer(), v = new DataView(b), r = []; let o = 0; while (o + 30 < b.byteLength && v.getUint32(o, true) === 0x04034b50) { const n = v.getUint32(o + 18, true), l = v.getUint16(o + 26, true); r.push([new TextDecoder().decode(new Uint8Array(b, o + 30, l)), new TextDecoder().decode(new Uint8Array(b, o + 30 + l, n))]); o += 30 + l + n; }
+      const maus = r.filter(([n]) => n.endsWith('.svg')).filter(([, t]) => { const x = new DOMParser().parseFromString(t, 'image/svg+xml'), e = x.documentElement; if (x.querySelector('parsererror') || e.getAttribute('viewBox') !== '0 0 1080 1350') return true; const s = document.body.appendChild(document.importNode(e, true)), q = s.getBBox(); s.remove(); return !(q.x > -20 && q.y > -20 && q.x + q.width < 1100 && q.y + q.height < 1370 && q.width > 100); });
+      return { nomes: r.map(x => x[0]), maus: maus.map(x => x[0]), tudo: r };
+    });
+    ver('um .svg por frase, válido e dentro do palco', f.nomes.length === 9 && !f.maus.length, JSON.stringify([f.nomes, f.maus]));
+    await p.ev(() => document.querySelector('input[value=cartaz]').click());
+    for (const [tipo, cab] of [['svg', '<svg xml'], ['pdf', '%PDF-1.4']]) { await p.ev(t => { const e = document.getElementById('cartaz-tipo'); e.value = t; e.dispatchEvent(new Event('change')); document.getElementById('cartaz-fundo').value = 'transparente'; }, tipo); const r = await exportar(p, 'cartaz'); ver(`cartaz .${tipo}, também sem fundo`, r.h === cab, JSON.stringify(r)); }
+    if (process.env.FOTOS) { const fs = await import('node:fs'), g = (n, b) => fs.writeFileSync(process.env.FOTOS + '/' + n, b); g('cartaz-imagem.png', Buffer.from(c.a.split(',')[1], 'base64')); g('cartaz-contornos.png', Buffer.from(c.b.split(',')[1], 'base64')); for (const [n, t] of f.tudo) g(n, t); g('vetores.pdf', Buffer.from(await p.ev(async () => { const u = new Uint8Array(await window.__ultimoFicheiro.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }), 'base64')); }
     ver('sem erros na página', !p.erros.length, p.erros.join(' | ')); await p.fechar();
   },
 };

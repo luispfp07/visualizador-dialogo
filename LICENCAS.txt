@@ -1,3 +1,3 @@
 Software e fontes de terceiros incluídos ou descarregados pela app
 
-transformers.js (Apache-2.0), onnxruntime-web (MIT), Pyodide e numpy (MPL-2.0 / BSD), coi-serviceworker (MIT). Modelos: Demucs (MIT), pyannote segmentation (MIT), WeSpeaker (Apache-2.0), Whisper (MIT), emotion2vec+ (licença do modelo FunASR), DistilRoBERTa emoção (Apache-2.0). Fontes Dito: OFL.
+transformers.js (Apache-2.0), onnxruntime-web (MIT), Pyodide e numpy (MPL-2.0 / BSD), coi-serviceworker (MIT), harfbuzzjs 1.6.4 (MIT), woff2-encoder 2.0.0 (MIT). Modelos: Demucs (MIT), pyannote segmentation (MIT), WeSpeaker (Apache-2.0), Whisper (MIT), emotion2vec+ (licença do modelo FunASR), DistilRoBERTa emoção (Apache-2.0). Fontes Dito: OFL.

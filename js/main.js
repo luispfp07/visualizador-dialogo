@@ -24,21 +24,22 @@ const app = {
   dialogo: null, nomeJson: null, chave: null, hist: null,
   video: { nome: null, wh: null },
   passo: 'carregar', sel: null, ambito: 'cena',
-  t: 0, aTocar: false, fontes: { dito: 'fontes/Dito-sub.woff2', serif: 'fontes/DitoSerif-sub.woff2' },
+  t: 0, aTocar: false, fontes: { dito: 'fontes/Dito-sub.woff2', serif: 'fontes/DitoSerif-sub.woff2', interface: 'fontes/atkinson.woff2' },
   ouvintes: new Set(), montra: null, onda: null, velocidade: 1,
 };
 const video = $('video'), caixa = $('palco-caixa'), tempo = $('tempo'), tempoTxt = $('tempo-txt'), btTocar = $('tocar');
 let fraseAgora = null;
+// com o vídeo escondido a letra está sobre o palco escuro; ao exportar conta sempre o vídeo
+app.tintaDe = ({ p, caixas, clara, escura }) => {
+  if (!app.video.wh || (!app.ocupado && caixa.classList.contains('sem-video'))) return null;
+  const vistas = olheiro.ver(chavesDe(p)); if (!vistas) return null;
+  return escolherTinta(caixas.map(c => vistas.flatMap(v => fundoNasCaixas(v, [c], app.ar)[0])), lumHex(clara), lumHex(escura));
+};
 const motor = criarMotor($('palco'), { aoRender: (t) => {
   const id = motor.fraseEm(t);
   if (id !== fraseAgora) { fraseAgora = id; app.avisar('agora', id); }
   if (app.verLeitura) app.verLeitura(t); if (app.verLegenda) app.verLegenda(t);
-}, tintaDe: ({ p, caixas, clara, escura }) => {
-  // com o vídeo escondido a letra está sobre o palco escuro; ao exportar conta sempre o vídeo
-  if (!app.video.wh || (!app.ocupado && caixa.classList.contains('sem-video'))) return null;
-  const vistas = olheiro.ver(chavesDe(p)); if (!vistas) return null;
-  return escolherTinta(caixas.map(c => vistas.flatMap(v => fundoNasCaixas(v, [c], app.ar)[0])), lumHex(clara), lumHex(escura));
-} });
+}, tintaDe: x => app.tintaDe(x) });
 // ---------- a tinta (clara ou escura) pela imagem que está por trás ----------
 const olheiro = criarOlheiro(k => { if (app.ocupado) return; const p = motor.frases.find(f => app.t >= f.show && app.t < f.until); if (p && chavesDe(p).includes(k)) motor.repintar(); });
 const chavesDe = p => instantes(p.show, Math.min(p.fadeAt, p.until), app.videoDuracao);

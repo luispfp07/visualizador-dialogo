@@ -8,6 +8,8 @@ DIST.mkdir()
 shutil.copy(RAIZ / 'index.html', DIST)
 for pasta in ['css', 'js', 'fontes', 'exemplos']:
     shutil.copytree(RAIZ / pasta, DIST / pasta, ignore=shutil.ignore_patterns('analise', '__pycache__'))
+for pasta in ['harfbuzz', 'woff2']: # os contornos para exportar em vetores
+    shutil.copytree(RAIZ / 'vendor' / pasta, DIST / 'vendor' / pasta)
 total = 0
 for f in sorted(DIST.rglob('*')):
     if f.is_file():
