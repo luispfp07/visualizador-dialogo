@@ -9,12 +9,13 @@ import { iniciarProva } from './passos/prova.js';
 import { iniciarAjustar } from './passos/ajustar.js';
 import { iniciarExportar } from './passos/exportar.js';
 import { iniciarAnalisar } from './passos/analisar.js';
+import { iniciarMicrofone } from './passos/microfone.js';
 import { iniciarLinha } from './linha.js';
 import { lerOnda, forcaPeloSom } from './som.js';
 import { criarOlheiro, escolherTinta, fundoNasCaixas, instantes, lumHex } from './tinta.js';
 
 const $ = id => document.getElementById(id);
-const PASSOS = ['carregar', 'analisar', 'corrigir', 'ajustar', 'exportar'];
+const PASSOS = ['carregar', 'microfone', 'analisar', 'corrigir', 'ajustar', 'exportar'];
 const PROPORCOES = { '4:5': 0.8, '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1 };
 
 const app = {
@@ -150,7 +151,7 @@ const trocarVideo = (ficheiro, url) => new Promise((res, rej) => {
     app.video.wh = video.videoWidth && video.videoHeight ? [video.videoWidth, video.videoHeight] : null;
     app.videoDuracao = video.duration || 0; olheiro.usar(app.video.wh ? ficheiro : null);
     if (app.montra) { app.tocar(false); app.montra = null; $('app').classList.remove('em-montra'); motor.carregar({ frases: [] }); app.t = 0; }
-    btVideo.disabled = false; btTocar.disabled = false; tempo.disabled = false; app.mostrarVideo(true); video.playbackRate = app.velocidade;
+    btVideo.disabled = !app.video.wh; btTocar.disabled = false; tempo.disabled = false; app.mostrarVideo(true); video.playbackRate = app.velocidade;
     caixa.style.setProperty('--ar', String(app.video.wh ? app.video.wh[0] / app.video.wh[1] : 0.8)); mostrarTempo();
     app.onda = null; app.avisar('onda'); lerOnda(ficheiro).then(o => { if (app.video.ficheiro === ficheiro) { app.onda = o; app.avisar('onda'); medirPeloSom(); } }).catch(() => {});
     atualizarPassos();
@@ -201,7 +202,8 @@ $('velocidade').addEventListener('click', () => {
 const btEcra = $('ecra-inteiro'); btEcra.hidden = !document.fullscreenEnabled;
 app.ecraInteiro = () => { if (document.fullscreenElement) document.exitFullscreen(); else caixa.requestFullscreen().catch(() => app.mensagem('O browser não deixou abrir o ecrã inteiro.')); };
 btEcra.addEventListener('click', app.ecraInteiro);
-caixa.addEventListener('click', () => { if (!btTocar.disabled) app.tocar(); });
+const noMicrofone = () => $('app').classList.contains('em-microfone'); // o palco é do microfone: o transporte da cena espera
+caixa.addEventListener('click', () => { if (!btTocar.disabled && !noMicrofone()) app.tocar(); });
 new ResizeObserver(() => { if ((app.dialogo || app.montra) && !app.ocupado && !app.aTocar) motor.render(app.t); }).observe(caixa);
 const btVideo = $('mostrar-video');
 app.mostrarVideo = (sim = btVideo.getAttribute('aria-checked') !== 'true') => { btVideo.setAttribute('aria-checked', String(sim)); caixa.classList.toggle('sem-video', !sim); if (!app.ocupado) motor.repintar(); };
@@ -243,8 +245,9 @@ function ciclo(ts) {
 function atualizarPassos() {
   for (const a of document.querySelectorAll('.passos a')) {
     const p = a.dataset.passo;
-    if (p === 'analisar') a.hidden = !CAPACIDADES.podeAnalisar;
-    const bloqueado = p === 'analisar' ? !app.video.nome : p !== 'carregar' && !app.dialogo;
+    if (p === 'analisar') a.hidden = !CAPACIDADES.podeAnalisar || app.passo === 'microfone';
+    if (p === 'microfone') a.hidden = app.passo !== 'microfone'; // são dois caminhos: ou se analisa um vídeo, ou se fala
+    const bloqueado = p === 'microfone' ? false : p === 'analisar' ? !app.video.nome : p !== 'carregar' && !app.dialogo;
     a.setAttribute('aria-disabled', String(bloqueado)); a.tabIndex = bloqueado ? -1 : 0;
     if (p === app.passo) { a.setAttribute('aria-current', 'step'); const n = a.parentElement; n.scrollLeft = a.offsetLeft - n.offsetLeft - 40; } else a.removeAttribute('aria-current');
   }
@@ -252,12 +255,13 @@ function atualizarPassos() {
 const estreito = matchMedia('(max-width:900px)');
 function mostrarPasso() {
   let p = location.hash.slice(1);
-  const pode = p === 'carregar' || (p === 'analisar' ? CAPACIDADES.podeAnalisar && !!app.video.nome : !!app.dialogo);
+  const pode = p === 'carregar' || (p === 'microfone' && app.podeMicrofone) || (p === 'analisar' ? CAPACIDADES.podeAnalisar && !!app.video.nome : !!app.dialogo);
   if (!PASSOS.includes(p) || !pode) p = app.dialogo ? 'corrigir' : 'carregar';
   if (app.passo !== p && p !== 'ajustar' && app.aTocar && app.dialogo && app.passo !== 'corrigir') app.tocar(false);
   app.passo = p; $('app').dataset.passo = p;
   $('ecra-carregar').hidden = p !== 'carregar';
   $('ecra-analisar').hidden = p !== 'analisar';
+  $('ecra-microfone').hidden = p !== 'microfone';
   $('ecra-prova').hidden = !(p === 'corrigir' || (p === 'ajustar' && estreito.matches));
   $('ecra-ajustar').hidden = p !== 'ajustar' || estreito.matches;
   $('ecra-exportar').hidden = p !== 'exportar';
@@ -267,6 +271,7 @@ function mostrarPasso() {
     carregar: app.montra ? 'Cena de exemplo: três da manhã, dois irmãos. O laranja grita, o lilás desculpa-se.' : '',
     corrigir: 'Clica numa frase para a corrigir. Clica numa palavra da frase escolhida para a reescrever.',
     exportar: 'Na linha do tempo, arrasta as pegas para exportar só uma parte.',
+    microfone: 'A letra aparece aqui enquanto falas. Com F, ocupa o ecrã todo.',
     analisar: 'Durante a análise podes ver o vídeo aqui. O texto aparece quando acabar.',
   }[p] || '';
   if (p !== 'ajustar') { if (app.repetir && app.aTocar) app.tocar(false); app.repetir = null; $('palco-rotulo').hidden = true; }
@@ -289,11 +294,11 @@ addEventListener('keydown', e => {
   const ae = document.activeElement;
   if (app.ocupado) return;
   if (e.ctrlKey || e.metaKey || e.altKey || aEscrever(ae) || document.querySelector('dialog[open]')) return;
-  if (e.key === ' ' && !btTocar.disabled && !(ae && /^(BUTTON|SUMMARY)$/.test(ae.tagName)) && !(ae && ae.type === 'checkbox') && !(ae && ae.type === 'radio') && !(ae && ae.closest('.pal'))) { e.preventDefault(); app.parar = null; app.tocar(); return; }
+  if (e.key === ' ' && !noMicrofone() && !btTocar.disabled && !(ae && /^(BUTTON|SUMMARY)$/.test(ae.tagName)) && !(ae && ae.type === 'checkbox') && !(ae && ae.type === 'radio') && !(ae && ae.closest('.pal'))) { e.preventDefault(); app.parar = null; app.tocar(); return; }
   const k = e.key.toLowerCase();
   if (k === '?') { e.preventDefault(); abrirAtalhos(); return; }
   if (k === 'f' && document.fullscreenEnabled) { app.ecraInteiro(); return; }
-  if ((k === 'arrowleft' || k === 'arrowright') && !btTocar.disabled && !(ae && ae.tagName === 'INPUT')) { e.preventDefault(); app.irPara(app.t + (k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 1 : 0.1), true); return; }
+  if ((k === 'arrowleft' || k === 'arrowright') && !noMicrofone() && !btTocar.disabled && !(ae && ae.tagName === 'INPUT')) { e.preventDefault(); app.irPara(app.t + (k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 1 : 0.1), true); return; }
   if (app.dialogo) app.avisar('tecla', k);
 });
 const mac = /Mac|iPhone|iPad/.test(navigator.platform), CMD = mac ? '⌘' : 'Ctrl+';
@@ -311,7 +316,7 @@ app.lerExemplo = async () => {
 };
 // testes: ?modelos=local:/caminho/ usa modelos servidos pelo próprio sítio em vez do Hugging Face
 app.fonteModelos = new URLSearchParams(location.search).get('modelos') || null;
-iniciarCarregar(app); iniciarProva(app); iniciarAjustar(app); iniciarExportar(app); iniciarAnalisar(app); iniciarLinha(app);
+iniciarCarregar(app); iniciarProva(app); iniciarAjustar(app); iniciarExportar(app); iniciarAnalisar(app); iniciarMicrofone(app); iniciarLinha(app);
 await Promise.all([document.fonts.load('100px "Dito"', 'ABÇÃ'), document.fonts.load('100px "Dito Serif"', 'ABÇÃ')]).catch(() => {});
 motor.medirBase();
 movimentoDoSistema();

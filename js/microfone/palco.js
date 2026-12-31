@@ -3,7 +3,7 @@
 // deslizam do sítio e da forma antigos para os novos, em vez de saltarem.
 import { criarMotor } from '../motor/motor.js';
 import { silabas } from './texto.js';
-import { mediana } from './medidas.js';
+import { mediana, dobrar } from './medidas.js';
 
 const PAUSA = 1.5; // silêncio a partir do qual o texto desaparece (o mesmo dos vídeos)
 // O motor junta frases seguidas sem ponto final, até 16 palavras (nos vídeos, uma pausa não parte a fala). Ao vivo isso punha a frase
@@ -17,7 +17,7 @@ export function pedacos(f) {
 /** O tom e a força das primeiras 60, 30 ou 12 palavras de uma pessoa, ou null se ainda não disse tantas. O tom dobra-se para perto do habitual dela. */
 export function modoDeFalar(L) {
   const n = [60, 30, 12].find(k => L.length >= k); if (!n) return null; const P = L.slice(0, n), ref = mediana(P.map(w => w.medidas.tom_hz));
-  return P.map(w => { let h = w.medidas.tom_hz; if (h) { while (h > ref * Math.SQRT2) h /= 2; while (h < ref / Math.SQRT2) h *= 2; } return { tom_hz: h, intensidade_bruta: w.intensidade }; });
+  return P.map(w => ({ tom_hz: dobrar(w.medidas.tom_hz, ref), intensidade_bruta: w.intensidade }));
 }
 const limpo = w => w.texto.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
 /** Quantas palavras do início de b repetem o início de a (pelo menos duas, ou todas as que já se ouviram; senão 0). */

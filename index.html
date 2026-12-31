@@ -48,6 +48,7 @@
       <span class="marca"><span class="marca-longa">Visualizador de </span>Diálogo</span>
       <nav class="passos" aria-label="Passos">
         <a href="#carregar" data-passo="carregar">Carregar</a>
+        <a href="#microfone" data-passo="microfone" hidden>Microfone</a>
         <a href="#analisar" data-passo="analisar" hidden>Analisar</a>
         <a href="#corrigir" data-passo="corrigir">Corrigir</a>
         <a href="#ajustar" data-passo="ajustar">Ajustar</a>
@@ -69,9 +70,10 @@
     <div class="ecra" id="ecra-carregar">
       <div class="carregar">
         <h1 class="titulo-letra">A <span class="tl-letra">letra</span> diz<br><span class="tl-como">como a frase</span><br><span class="tl-foi">foi</span> <span class="tl-dita">dita</span></h1>
-        <p class="lede" id="lede">Escolhe um vídeo com fala. A app transcreve-o, descobre quem fala e desenha cada palavra com a força, o ritmo e a emoção da voz.</p>
+        <p class="lede" id="lede">Escolhe um vídeo com fala, ou fala ao microfone. A app transcreve a fala, descobre quem fala e desenha cada palavra com a força, o ritmo e a emoção da voz.</p>
         <div class="zona" id="zona">
           <label class="botao-ficheiro forte"><span>Escolher vídeo</span><input type="file" id="f-video" accept="video/*,audio/*"></label>
+          <button type="button" class="botao" id="mic-abrir" hidden>Falar ao microfone</button>
           <label class="botao-ficheiro"><span>Escolher texto</span><input type="file" id="f-json" accept=".json,application/json,.srt,.vtt,text/vtt"></label>
           <p class="zona-dica">Ou larga os ficheiros em qualquer sítio da página. O texto é opcional: legendas (.srt, .vtt) ou um .dialogo.json já analisado.</p>
           <ul class="carregados" id="carregados"></ul>
@@ -117,6 +119,33 @@
         <p class="nota" id="an-etapa" role="status" aria-live="polite"></p>
         <p class="nota" id="an-descarga"></p>
         <p class="nota" id="an-aviso" role="status"></p>
+      </div>
+    </div>
+
+    <!-- MICROFONE (só no endereço próprio, como a análise) -->
+    <div class="ecra" id="ecra-microfone" hidden>
+      <div class="exportar microfone">
+        <h1>Falar ao microfone</h1>
+        <p class="lede">Cada palavra aparece pouco depois de a dizeres, com a força da tua voz. No fim, a gravação abre-se na correção, como a cena de um vídeo. O som não sai deste computador.</p>
+        <fieldset class="campos" id="mic-opcoes">
+          <legend class="so-leitores">Antes de falar</legend>
+          <label class="campo">Língua
+            <select id="mic-lingua"><option value="pt">Português</option><option value="en">Inglês</option></select></label>
+          <label class="campo">Quem fala
+            <select id="mic-pessoas"><option value="9">Descobrir</option><option value="1">Uma pessoa</option><option value="2">Até 2 pessoas</option><option value="3">Até 3 pessoas</option></select></label>
+          <label class="campo-caixa"><input type="checkbox" id="mic-emocao" checked> Ler a emoção da voz</label>
+        </fieldset>
+        <div class="acoes-exportar">
+          <button type="button" class="botao principal" id="mic-falar">Preparar o microfone</button>
+          <button type="button" class="botao principal" id="mic-continuar" hidden>Continuar para a correção</button>
+          <button type="button" class="botao" id="mic-saltar" hidden>Acabar já</button>
+          <div class="mic-nivel" id="mic-nivel" aria-hidden="true" hidden><i></i></div>
+        </div>
+        <p class="mic-estado" id="mic-estado" role="status"></p>
+        <p class="erro" id="mic-aviso" role="alert" hidden></p>
+        <ol class="mic-texto" id="mic-texto" aria-label="O que foi dito"></ol>
+        <p class="nota" id="mic-atraso"></p>
+        <p class="nota">Na primeira vez, o browser descarrega 156 MB por língua, 27 MB para distinguir as vozes e 650 MB para a emoção, e guarda-os. Transcrição: <a href="https://huggingface.co/Banafo/Kroko-ASR">Kroko ASR</a>, modelos da comunidade, CC BY-SA.</p>
       </div>
     </div>
 
@@ -210,6 +239,7 @@
     <div class="palco-caixa" id="palco-caixa">
       <video id="video" playsinline preload="auto"></video>
       <div id="palco" class="palco"></div>
+      <div id="palco-mic" class="palco" aria-hidden="true" hidden></div>
       <p class="palco-vazio" id="palco-vazio" hidden>A pré-visualização aparece aqui depois de carregares a cena.</p>
     </div>
     <p class="palco-rotulo" id="palco-rotulo" hidden></p>

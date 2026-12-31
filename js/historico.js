@@ -34,6 +34,15 @@ export async function lerLocal(chave) {
     return await new Promise((res) => { const r = db.transaction(LOJA).objectStore(LOJA).get(chave); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); });
   } catch { return null; }
 }
+// O som de uma gravação do microfone, ao lado da sessão dela: sem ele, ao retomar só havia texto.
+export async function guardarSom(chave, ficheiro) {
+  try {
+    const db = await abrir();
+    await new Promise((res, rej) => { const t = db.transaction(LOJA, 'readwrite'); t.objectStore(LOJA).put({ som: ficheiro, nome: ficheiro.name, quando: Date.now() }, 'som|' + chave); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); });
+    return true;
+  } catch { return false; }
+}
+export async function lerSom(chave) { const r = await lerLocal('som|' + chave); return r && r.som ? new File([r.som], r.nome, { type: r.som.type }) : null; }
 // A sessão mais recente de um ficheiro: a chave dele, ou uma das que nasceram de o abrir outra vez "sem as correções".
 export async function lerSessao(base) {
   return (await listarLocal(Infinity)).find(s => s.chave === base || s.chave.startsWith(base + '#')) || null;

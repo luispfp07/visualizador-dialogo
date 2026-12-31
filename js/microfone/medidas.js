@@ -66,6 +66,8 @@ export class Curvas {
   }
 }
 export const mediana = a => { const b = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : null; };
+/** Um tom que saltou uma oitava volta para perto do habitual de quem fala; senão qualquer voz parece expressiva. */
+export const dobrar = (h, ref) => { if (h && ref) { while (h > ref * Math.SQRT2) h /= 2; while (h < ref / Math.SQRT2) h *= 2; } return h; };
 const lim = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 // O volume pesa mais do que nos vídeos (0,20): lá a mistura do som iguala gritos e falas calmas, ao microfone não.

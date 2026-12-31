@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const EMO = { neutro: 'neutro', alegria: 'alegria', tristeza: 'tristeza', raiva: 'raiva', medo: 'medo', surpresa: 'surpresa', nojo: 'nojo' };
 // cor de cada voz pela posição (xadrez da demo): A laranja, B lilás, C menta, D menta, E menta, F lilás, G laranja, H lilás, I laranja
 const FAMILIA = { A: 'laranja', B: 'lilas', C: 'menta', D: 'menta', E: 'menta', F: 'lilas', G: 'laranja', H: 'lilas', I: 'laranja' };
-const corRotulo = v => `var(--cor-voz-${FAMILIA[v] || 'laranja'}-rotulo)`;
+export const corRotulo = v => `var(--cor-voz-${FAMILIA[v] || 'laranja'}-rotulo)`;
 const VOZES = 'ABCDEFGHI'.split('');
 const seg = t => t.toFixed(1).replace('.', ',');
 

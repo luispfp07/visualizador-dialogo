@@ -1,7 +1,7 @@
 // Uma sessão ao microfone: som → palavras → força → frases → emoção.
 // Não sabe nada do ecrã: chama aoMudar({ motivo }) e guarda as frases com os tempos reais (inicio, fim) e o tempo
 // em que cada palavra apareceu (mostrada), todos em segundos desde que se carregou em Falar.
-import { Curvas, Forca, DetetorFala, ritmoDe, mediana, SR } from './medidas.js';
+import { Curvas, Forca, DetetorFala, ritmoDe, mediana, dobrar, SR } from './medidas.js';
 import { partir, decidirEmocao } from './texto.js';
 import { Vozes } from './vozes.js';
 import { Momentos, letraSegura } from './momentos.js';
@@ -26,7 +26,7 @@ export class Sessao {
     Object.assign(this, { idioma, pedirTexto, pedirEmocao, pedirVoz, agora, aoMudar, aoErro });
     this.curvas = new Curvas(); this.forcas = {}; this.vozes = new Vozes(vozes); this.unidade = null; this.quem = 'A'; this.vozDesde = 0; this.temposVoz = []; this.detetor = new DetetorFala();
     this.som = new Float32Array(SR * 30); this.n = 0; this.enviado = 0; this.ocupado = false; this.parada = false; this.acabada = false;
-    this.abertas = []; this.frases = []; this.aberta = null; this.nId = 1; this.k = 1; this.atrasos = []; this.passagens = []; this.leituras = []; this.porLer = []; this.aLer = false; this.novo = false; this.temposEmocao = []; this.sentidas = []; this.animo = null;
+    this.abertas = []; this.frases = []; this.aberta = null; this.nId = 1; this.k = 1; this.atrasos = []; this.passagens = []; this.leituras = []; this.porLer = []; this.aLer = false; this.novo = false; this.temposEmocao = []; this.sentidas = []; this.animo = null; this.saltar = false;
     this.ditas = []; this.nSom = 0; this.nMomento = 0; this.momentos = new Momentos(); this.parados = [];
   }
   forca(voz) { return this.forcas[voz] ??= new Forca(); }
@@ -185,10 +185,10 @@ export class Sessao {
     const f = this.aberta; if (f && this.vestir(f, this.animo)) this.aoMudar({ motivo: 'emocao', frase: f });
   }
   async lerFrase(f) {
-    const m = (f.inicio + f.fim) / 2, meia = Math.max((f.fim - f.inicio) / 2 + 0.1, 0.5), r = await this.pedaco(f.id, Math.max(0, m - meia), Math.min(this.t, m + meia)); if (!r) return;
+    const m = (f.inicio + f.fim) / 2, meia = Math.max((f.fim - f.inicio) / 2 + 0.1, 0.5), r = this.saltar ? null : await this.pedaco(f.id, Math.max(0, m - meia), Math.min(this.t, m + meia)); if (!r && !this.saltar) return;
     // uma leitura só dá certezas falsas: mexer 0,1 s na janela muda a emoção de 14% das frases. Junta-se a média das que se fizeram enquanto era dita.
-    const perto = this.sentidas.map(q => [(Math.min(f.fim, q.b) - Math.max(f.inicio, q.a)) / Math.min(JANELA, f.fim - f.inicio), q.r]).filter(q => q[0] > 0.2), e = decidirEmocao(media([[1, r], ...perto]));
-    f.emocao = e.emocao; f.emocao_mistura = e.mistura; f.medidas = { emocao_probabilidades: e.probabilidades, confianca_emocao: e.probabilidades[e.emocao], emotion2vec_bruto: r }; f.sentida = this.agora();
+    const perto = this.sentidas.map(q => [(Math.min(f.fim, q.b) - Math.max(f.inicio, q.a)) / Math.min(JANELA, f.fim - f.inicio), q.r]).filter(q => q[0] > 0.2), L = r ? [[1, r], ...perto] : perto; if (!L.length) return; const e = decidirEmocao(media(L)); // saltar: quem fala não quis esperar, ficam só as leituras feitas a meio
+    f.emocao = e.emocao; f.emocao_mistura = e.mistura; f.medidas = { emocao_probabilidades: e.probabilidades, confianca_emocao: e.probabilidades[e.emocao], ...(r && { emotion2vec_bruto: r }) }; f.sentida = this.agora();
     this.aoMudar({ motivo: 'emocao', frase: f });
   }
   /** Dá a uma frase a emoção do momento. Devolve se a mudança chega para se ver. */
@@ -198,8 +198,8 @@ export class Sessao {
   }
   /** O mesmo ficheiro que a análise de um vídeo dá, com os tempos reais: abre-se em Corrigir. */
   dialogo(idioma) {
-    let ant = 0;
-    const frases = this.frases.filter(f => f.palavras?.length).map(f => { const { fechada, sentida, palavras, unidades, ...r } = f, o = { ...r, momento_tipo: null, pausa_antes: +Math.max(0, f.inicio - ant).toFixed(3), palavras: palavras.map(({ k, mostrada, ...w }) => ({ ...w, fim: Math.max(w.fim, w.inicio + 0.05) })), medidas: f.medidas || {} }; ant = f.fim; return o; });
+    let ant = 0; const normal = {}; for (const f of this.frases) (normal[f.voz] ??= []).push(...f.palavras.map(w => w.medidas.tom_hz)); for (const v in normal) normal[v] = mediana(normal[v]);
+    const frases = this.frases.filter(f => f.palavras?.length).map(f => { const { fechada, sentida, palavras, unidades, ...r } = f, o = { ...r, momento_tipo: null, pausa_antes: +Math.max(0, f.inicio - ant).toFixed(3), palavras: palavras.map(({ k, mostrada, ...w }) => ({ ...w, medidas: { ...w.medidas, tom_hz: dobrar(w.medidas.tom_hz, normal[f.voz]) }, fim: Math.max(w.fim, w.inicio + 0.05) })), medidas: f.medidas || {} }; ant = f.fim; return o; });
     return { formato: 'dialogo-voz', versao: 1, origem: { ficheiro: 'microfone', idioma, duracao: +this.t.toFixed(3), analise: 'microfone', criado: new Date().toISOString() }, vozes: [...new Set(frases.map(f => f.voz))].sort().map(id => ({ id })), frases };
   }
 }
